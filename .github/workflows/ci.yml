@@ -38,6 +38,21 @@ jobs:
           sh scripts/init-project.sh /tmp/p-full --life --code --knowledge
           sh scripts/check-project.sh /tmp/p-full
           test -f /tmp/p-full/SUJETS.md
+
+      - name: Création avec chemin relatif (ne pollue pas le gabarit)
+        run: |
+          mkdir -p /tmp/rel && cd /tmp/rel
+          sh "$GITHUB_WORKSPACE/scripts/init-project.sh" SYNC/p-rel --code --knowledge
+          test -f /tmp/rel/SYNC/p-rel/PROJECT.md
+          test ! -e /tmp/rel/SYNC/p-rel/SYNC
+          test -z "$(git -C "$GITHUB_WORKSPACE" status --porcelain templates/)"
+
+      - name: Gabarit pollué refusé (fichier non suivi dans templates/)
+        run: |
+          mkdir -p templates/extensions/knowledge/PARASITE
+          : > templates/extensions/knowledge/PARASITE/x.md
+          if sh scripts/init-project.sh /tmp/p-pollue --knowledge; then exit 1; fi
+          rm -rf templates/extensions/knowledge/PARASITE
           test -f /tmp/p-full/.myprojectos/manifest
           test -f /tmp/p-full/98_configuration/skills/my-project-os/SKILL.md
           test -L /tmp/p-full/.claude/skills/my-project-os

@@ -42,6 +42,13 @@ if [ -z "$TARGET" ]; then
     exit 1
 fi
 
+# Chemin absolu obligatoire : copy_tree fait un cd dans le gabarit avant d'écrire
+# dans "$TARGET", un chemin relatif écrirait donc dans le dépôt méthode lui-même.
+case "$TARGET" in
+    /*) ;;
+    *) TARGET="$(pwd)/$TARGET" ;;
+esac
+
 if [ "$WANT_LIFE" -eq 1 ] && [ "$WANT_CODE" -eq 1 ]; then
     TYPE="Hybrid"
 elif [ "$WANT_LIFE" -eq 1 ]; then
@@ -481,6 +488,18 @@ copy_tree() {
     # En mode greffe, n'écrase jamais un fichier déjà présent.
     _src=$1
     _dst=$2
+    case "$_dst" in
+        "$REPO/templates"|"$REPO/templates/"*) echo "Refus : cible $_dst dans les gabarits de la méthode." >&2; exit 1 ;;
+        /*) ;;
+        *) echo "Refus : cible relative $_dst (chemin absolu requis)." >&2; exit 1 ;;
+    esac
+    # Un fichier non suivi dans le gabarit serait copié dans chaque nouveau projet.
+    if git -C "$REPO" rev-parse --is-inside-work-tree >/dev/null 2>&1 \
+        && [ -n "$(git -C "$REPO" ls-files --others --exclude-standard -- "$_src")" ]; then
+        echo "Refus : fichiers non suivis par git dans $_src (gabarit pollué) :" >&2
+        git -C "$REPO" ls-files --others --exclude-standard -- "$_src" | head -n 5 >&2
+        exit 1
+    fi
     mkdir -p "$_dst"
     (cd "$_src" && find . -type d -exec mkdir -p "$_dst/{}" \;)
     (cd "$_src" && find . -type f | while IFS= read -r _file; do
