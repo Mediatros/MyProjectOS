@@ -19,6 +19,27 @@
 
 ---
 
+### DEC-0057 — `PROGRESS.md` se remplace, il ne s'empile pas : règle, contrôles et compaction guidée
+
+- **Date** : 2026-11-03
+- **Contexte** : la règle « jamais un journal » existe, mais rien ne la fait respecter. Mesuré le 2026-11-03 : 13 `PROGRESS.md` sur 32 dépassent 20 Ko dans le parc, jusqu'à 90 Ko, et ce dépôt en fait 39 Ko à 0 avertissement, avec des tâches closes encore citées comme ouvertes. Le seul contrôle de taille (120 lignes) ne vise que les projets avec sujets et compte des lignes. La lecture allégée (DEC-0051) repose sur un `PROGRESS.md` court, et `check-iteration.sh` poussait à y recopier chaque fichier modifié.
+- **Options envisagées** :
+  - A. Règle d'écriture seule : déjà tentée, elle ne tient pas sans signal.
+  - B. Contrôles seuls : des alertes sans moyen de les résorber.
+  - C. Découpage systématique par sujets : un projet Life est remonté de 3,7 à 11 Ko en un mois, le contenu sans sujet s'accumule quand même.
+  - D. Compaction automatique : une réécriture sans validation peut retirer une obligation encore vivante.
+  - E. Index SQLite généré : traite la recherche, pas le contenu périmé.
+  - F. Combiner règle d'écriture, contrôles et compaction proposée puis validée.
+- **Choix** : F, limité à `PROGRESS.md`. Reprend le principe du plan du 2026-08-21 : on retire ce qui est dépassé, jamais ce qui est seulement ancien ou long.
+- **Raison** : le signal rend la règle visible, la procédure rend le signal traitable, la validation humaine et la copie dans `99_archive/` protègent ce qui compte encore.
+- **Conséquences** :
+  - `check-project.sh` signale pour tout projet, sans jamais bloquer : plus de 20 000 octets hors bloc projeté, lignes barrées, tâche cochée encore citée dans l'en-tête, « Travail en cours » ou « Prochaines étapes ». Seuls les identifiants sont comparés : une contradiction de sens n'est pas détectée, et une tâche close citée dans un chantier vivant est un faux positif assumé.
+  - `--progres` (0, 2 ou 3) et `--progres-refus` suivent le modèle de `--socle` (DEC-0056), avec la clé `compaction-progres` dans `.myprojectos/preferences`. La vérification se fait à la reprise, à la clôture et après une mise à jour de la méthode, car une proposition limitée à la clôture peut ne jamais arriver.
+  - `check-iteration.sh` accepte un fichier modifié cité dans les lignes de `CHANGELOG.md` ajoutées depuis le dernier commit (amende DEC-0046 sur ce point).
+  - La skill assistant porte la procédure de compaction, seule autorité. Les projets existants reçoivent le contrôle et la procédure par `--update-method` ; leur `AGENTS.md` n'est pas réécrit et leur compaction se fait projet par projet.
+  - Le seuil de 120 lignes des projets à sujets reste en place. Le seuil de 20 Ko et le bruit du signal sont à réévaluer après les premières compactions.
+- **Liens** : CHG-20261103-2130, DEC-0046, DEC-0051, DEC-0053, DEC-0056, un plan de l'atelier.
+
 ### DEC-0056 — Alignement de la paire proposé à chaque reprise, refus mémorisé par version de la méthode
 
 - **Date** : 2026-09-30
@@ -109,6 +130,7 @@
 - **Raison** : B recrée exactement le défaut que le Core interdit (« une information ne vit qu'à un seul endroit ») en ajoutant une source à resynchroniser. C ne retire rien qui serve à la synthèse d'état : le format même du rituel ne demande ni l'historique clos ni les tâches déjà cochées. Mesure sur ce dépôt : ~225 Ko en lecture intégrale contre ~35 Ko en lecture dérivée (facteur ~6).
 - **Conséquences** : `templates/core/AGENTS.md`, `docs/governance.md`, `agents/meta-skill.md` et `skills/my-project-os/SKILL.md` (Mode 1, étape 1) prescrivent désormais l'extraction par `grep`/`head`, jamais un `Read` intégral de `DECISIONS.md`/`CHANGELOG.md`/`TASKS.md` au démarrage. **Garde-fou** : `PROGRESS.md` doit porter le miroir des refus actifs de l'utilisateur (ligne + pointeur `DEC-`), puisque `DECISIONS.md` n'est plus relu en entier à chaque reprise — un refus qui n'y figure pas peut être reproposé par erreur. `check-project.sh` et `check-iteration.sh` ne changent pas : leurs contrôles de cohérence continuent de lire les fichiers en entier, seule la lecture rituelle de l'agent change. Cette lecture allégée ne s'applique qu'au **rituel de démarrage** ; toute tâche qui a besoin du détail (chercher une décision précise, comprendre l'historique d'un sujet) lit le fichier normalement.
 - **Liens** : CHG-20260913-1200, DEC-0050, un plan de l'atelier §4, T-PLAN-12 lot 4.
+- **Note du 2026-11-03** : l'hypothèse d'un `PROGRESS.md` « déjà court » ne tenait plus, ce fichier pesant à lui seul 39 Ko sur ce dépôt et jusqu'à 90 Ko dans le parc. DEC-0057 la rétablit par un budget et une compaction guidée.
 
 ### DEC-0050 — Une autorité unique par règle transverse (canon vs référence)
 
@@ -470,6 +492,7 @@
 - **Raison** : une pratique non écrite ne survit ni au changement d'agent ni à la reprise à froid, ce qui contredit le principe fondateur de la méthode.
 - **Conséquences** : `docs/cycle-de-travail.md` (rythme officiel), règles de découpage dans `templates/core/TASKS.md`, sections dédiées dans `templates/core/AGENTS.md`, skill à 7 modes (reprise, orientation, explication, clôture, cadrage, adoption, mise à jour), `docs/INSTALL-AGENT.md` comme protocole d'entrée agent. La skill embarquée ne référence plus de chemins internes au repo méthode : elle est identique dans le repo et dans les projets.
 - **Liens** : CHG-20260707-1100.
+- **Note de renvoi (2026-10-23)** : `docs/cycle-de-travail.md` a été fusionné dans `docs/lifecycle.md` ; la conséquence historique ci-dessus (rythme officiel) reste vraie, seul le fichier propriétaire change.
 
 ### DEC-0022 — Mise à jour de la méthode par manifest d'artefacts, détection distante et `--update-method`
 

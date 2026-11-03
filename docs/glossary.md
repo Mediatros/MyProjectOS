@@ -7,7 +7,7 @@ Vocabulaire commun du système. Une définition par terme.
 - **Extension Life** : ajout pour les projets personnels, administratifs ou juridiques (preuves, échéances, correspondances).
 - **Extension Code** : ajout pour les projets logiciels (stack, architecture, specs, tests, impact, release).
 - **Extension Knowledge** : ajout transverse pour les projets avec documentation dense, navigation par niveaux et analyse de dépendances transverses.
-- **Type de projet** : Life, Code ou Hybrid, déclaré dans `PROJECT.md`. Détermine les extensions activées.
+- **Type de projet** : Core, Life, Code ou Hybrid, déclaré dans `PROJECT.md`. Détermine les extensions activées ; Knowledge est transverse et peut s'ajouter à l'un de ces types.
 - **Hybrid** : type activant simultanément les extensions Life et Code.
 - **Fichiers sacrés** : les cinq fichiers Core obligatoires (`PROJECT.md`, `PROGRESS.md`, `CHANGELOG.md`, `TASKS.md`, `DECISIONS.md`).
 - **Reprise à froid** : capacité à reprendre un projet sans aucun historique de conversation, à partir des seuls fichiers.

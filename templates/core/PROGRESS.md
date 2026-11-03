@@ -13,6 +13,7 @@ prochaine_echeance: <YYYY-MM-DD ou vide>
 > Lire en début de session, mettre à jour après chaque avancée significative.
 > Règle immuable : toute mise à jour de ce fichier met aussi à jour le bloc d'en-tête ci-dessus.
 > Frontière : l'historique daté va dans `CHANGELOG.md`, le pourquoi des choix dans `DECISIONS.md`, les tâches cochables dans `TASKS.md`.
+> Ce fichier se remplace, il ne s'empile pas : un fait qui change se réécrit à sa place, on renvoie à une entrée `CHG-` sans la raconter, ce qui est fait sort à la clôture. Budget indicatif : 20 Ko.
 
 ## Objectif du projet
 
@@ -52,4 +53,4 @@ prochaine_echeance: <YYYY-MM-DD ou vide>
 
 ## Contraintes importantes / À ne pas faire
 
-- <gardes-fous, interdits, actions nécessitant validation humaine>
+- <gardes-fous, interdits, actions nécessitant validation humaine, refus actifs de l'utilisateur>

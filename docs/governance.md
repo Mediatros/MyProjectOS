@@ -53,11 +53,11 @@ Une fois par session, avant de proposer l'itération : vérifier la version de l
 ### En fin de session
 
 - Produire d'abord un résumé : fait / reste / décisions / risques / prochaine action.
-- Mettre à jour ensuite tous les fichiers Core concernés — jamais l'inverse (DEC-0035). Si des sujets existent : `sh scripts/sync-progress.sh` après le progrès du sujet (le hook Claude Code l'a normalement déjà fait).
+- Mettre à jour ensuite tous les fichiers Core concernés — jamais l'inverse (DEC-0035). Si des sujets existent : `sh scripts/sync-progress.sh` après le progrès du sujet (le hook Claude Code l'a normalement déjà fait). Puis, comme à chaque reprise, `sh scripts/check-project.sh --progres` : code 2, compaction à proposer ; code 3, refus consigné (DEC-0057).
 
 ## Règles immuables
 
-- `PROGRESS.md` est l'état actuel, jamais un journal. Son bloc d'en-tête est tenu à jour à chaque modification du fichier. Un `PROGRESS.md` de sujet suit la même règle sur son périmètre ; le bloc « sujets » du parent est généré, jamais édité à la main (DEC-0053).
+- `PROGRESS.md` est l'état actuel, jamais un journal, et se remplace au lieu de s'empiler : un fait qui change se réécrit à sa place, on renvoie à une entrée `CHG-` sans la raconter, ce qui est fait sort à la clôture. On retire ce qui est dépassé, jamais ce qui est seulement ancien. Budget indicatif de 20 Ko, signal jamais bloquant ; compaction proposée à la reprise, à la clôture et après une mise à jour de la méthode, validée par l'humain (DEC-0057, procédure dans la skill `my-project-os`). Son bloc d'en-tête est tenu à jour à chaque modification du fichier. Un `PROGRESS.md` de sujet suit la même règle sur son périmètre ; le bloc « sujets » du parent est généré, jamais édité à la main (DEC-0053).
 - `CHANGELOG.md` est un historique utile, valable aussi pour les projets Life, pas seulement technique.
 - `DECISIONS.md` ne contient que des décisions structurantes, au format `DEC-XXXX` (contexte, options, choix, raison, conséquences).
 - `PREUVES.md` (Life) relie chaque affirmation à un document source (`P-XXXX`).

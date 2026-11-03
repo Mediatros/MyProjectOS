@@ -25,6 +25,8 @@ Partout où vivent des instructions d'agent (racine, dossier de zone), elles von
 
 Une information ne vit qu'à un seul endroit : état présent → `PROGRESS.md` ; changement daté → `CHANGELOG.md` ; tâche → `TASKS.md` ; choix structurant → `DECISIONS.md`.
 
+**`PROGRESS.md` se remplace, il ne s'empile pas** : un fait qui change se réécrit à sa place, sans paragraphe daté de plus ; on renvoie à une entrée `CHG-` sans raconter son contenu ; ce qui est fait sort à la clôture, sans rester barré ; les refus actifs de l'utilisateur restent dans « Contraintes importantes ». Budget indicatif : 20 Ko hors bloc projeté. On retire ce qui est dépassé, jamais ce qui est seulement ancien : une obligation ou une échéance encore vivante reste.
+
 **Projet organisé par sujets** (`02_sujets/Sxx_NomDuSujet/`) : chaque sujet porte son propre `PROGRESS.md` (même contrat, périmètre du sujet, statuts `actif` / `en pause` / `clos`), et `02_sujets/INDEX.md` dit de quoi traite chaque sujet. Le `PROGRESS.md` racine n'en porte qu'une projection générée (bloc entre `<!-- sujets:debut -->` et `<!-- sujets:fin -->`, une ligne par sujet, écrite par `scripts/sync-progress.sh`) : ce bloc ne s'édite jamais à la main, on corrige l'en-tête du sujet. Créer un sujet : `sh scripts/sujet.sh new "Titre"` ; archiver un sujet clos : `sh scripts/sujet.sh archive Sxx`.
 
 ## Règles locales par dossier (facultatif)
@@ -48,6 +50,8 @@ Un dossier de travail peut porter ses propres instructions d'opération, dans un
 **Pendant** : répondre d'abord à la demande de l'utilisateur ; la mise à jour de `PROGRESS.md` (après toute avancée significative), `CHANGELOG.md` et `DECISIONS.md` (décisions structurantes) suit, jamais avant la réponse. Sur un sujet : son `PROGRESS.md`, en-tête compris (`etat`, `prochaine_action`, `statut`, `derniere_maj`) ; le parent se projette seul.
 
 **En fin de session** : produire d'abord un résumé (fait / reste / décisions / risques / prochaine action), puis mettre à jour les fichiers Core concernés — jamais l'inverse. Si des sujets existent : `sh scripts/sync-progress.sh` après le progrès du sujet.
+
+**À chaque reprise et en fin de session** : `sh scripts/check-project.sh --progres`. Sur le code 2, proposer la compaction de `PROGRESS.md` (procédure : skill `my-project-os`), jamais l'appliquer sans accord ; sur un refus explicite, `sh scripts/check-project.sh --progres-refus` le consigne jusqu'à la prochaine mise à jour de la méthode (code 3 : ne pas reproposer).
 
 ## Cycle de travail
 

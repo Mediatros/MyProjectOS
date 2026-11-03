@@ -2,7 +2,7 @@
 
 **Une méthode d'organisation de projets assistée par IA, pour reprendre n'importe quel projet à froid, sans aucun historique de conversation.**
 
-> Ce dépôt est la **vitrine publique** de MyProjectOS : templates, règles, scripts, skill assistant et exemples, régénérés à chaque release. La méthode est développée dans un atelier privé (retours d'expérience, plans, projets réels). Version courante : **0.32.1**. Installable tel quel, réutilisable en tout ou partie.
+> Ce dépôt est la **vitrine publique** de MyProjectOS : templates, règles, scripts, skill assistant et exemples, régénérés à chaque release. La méthode est développée dans un atelier privé (retours d'expérience, plans, projets réels). Version courante : **0.33.0**. Installable tel quel, réutilisable en tout ou partie.
 
 Ce n'est pas un logiciel. C'est un système documentaire versionné : des fichiers Markdown, des rituels de session, des garde-fous exécutés par des hooks, et une skill qui guide l'agent. Il tient dans un dossier, se lit sur GitHub sans outil, et se met à jour comme un logiciel.
 
@@ -36,7 +36,7 @@ Les projets **Life** ajoutent : *quelle est la preuve ?* (`PREUVES.md`). Les pro
 
 - **Gouverner plusieurs agents avec un seul jeu de fichiers** : Claude Code, Codex, Hermès et OpenCode lisent les mêmes rituels (`AGENTS.md`), chacun avec son mécanisme d'installation de skills.
 - **Des règles tenues par du code, pas par des consignes** : ce qui est non négociable est un hook ou un check, avec preuve d'exécution avant d'être promu (`docs/enforcement.md`).
-- **Des décisions tracées** : 53 décisions au format contexte / options / choix / raison / conséquences, jamais réécrites : une décision remplacée reste lisible (`DECISIONS.md`).
+- **Des décisions tracées** : 56 décisions au format contexte / options / choix / raison / conséquences, jamais réécrites : une décision remplacée reste lisible (`DECISIONS.md`).
 - **Une méthode versionnée et propagée** : SemVer, `check-update.sh` dans chaque projet, mise à jour qui ne touche jamais au contenu de l'utilisateur (`docs/versioning.md`).
 - **Une boucle d'amélioration gouvernée** : une leçon monte d'un cran à la fois (correction locale → RETEX → procédure → skill → hook), par décision humaine.
 - **Le contexte comme ressource rare** : « le sommaire, pas tout le livre », lecture progressive, `PROGRESS.md` optimisé pour la reprise à froid.
@@ -46,13 +46,7 @@ Les projets **Life** ajoutent : *quelle est la preuve ?* (`PREUVES.md`). Les pro
 
 Un agent IA n'a pas de mémoire : chaque session repart de zéro. La recherche sur les architectures d'agents (cadre CoALA) distingue quatre couches pour y remédier : ce que l'agent a sous les yeux, ce qui s'est passé, ce qui est établi, comment faire. MyProjectOS les couvre avec des fichiers Markdown que l'on lit, que l'on versionne et que l'on corrige à la main, et y ajoute une cinquième, l'oubli.
 
-| Couche | Rôle | Dans MyProjectOS |
-|---|---|---|
-| Contexte du moment (mémoire de travail) | Ce que l'agent a sous les yeux maintenant | Lecture allégée au démarrage : sommaire d'abord, détail sur demande |
-| Historique (mémoire épisodique) | Ce qui s'est passé | `CHANGELOG.md` (registre daté et figé), `PROGRESS.md` par sujet |
-| Faits établis (mémoire sémantique) | Ce qui est vrai | `DECISIONS.md` (jamais effacée : une décision remplacée reste lisible, une erreur se corrige par une note datée), `PREUVES.md` |
-| Savoir-faire (mémoire procédurale) | Comment faire | Skills du projet dans `98_configuration/skills/` |
-| Oubli | Ce qu'on laisse partir | `99_archive/` (zone froide, consultée sur demande), `PROGRESS.md` purgé en photo de l'instant |
+Concrètement : le **contexte du moment** est lu en lecture allégée au démarrage ; l'**historique** vit dans `CHANGELOG.md` et dans le `PROGRESS.md` de chaque sujet ; les **faits établis** dans `DECISIONS.md` et, pour les projets Life, `PREUVES.md` ; le **savoir-faire** dans les skills de `98_configuration/skills/` ; l'**oubli** dans `99_archive/`, zone froide consultée sur demande, et dans un `PROGRESS.md` purgé pour rester une photo de l'instant.
 
 La mémoire d'un projet tient tout entière dans son dossier : il se déplace, se donne ou s'archive d'un bloc.
 
@@ -82,7 +76,7 @@ Puis ouvrir le dossier avec Claude Code et dire « Reprends le projet ». Pour v
 ## Parcours de lecture
 
 - **10 minutes** : ce README, puis `examples/life-copropriete/PROGRESS.md` et `DECISIONS.md` pour voir à quoi ressemble un projet tenu.
-- **1 heure** : [Vision](docs/vision.md), [Principes](docs/principles.md), [Gouvernance](docs/governance.md), [Cycle de travail](docs/cycle-de-travail.md), puis `templates/core/AGENTS.md` (ce que lit réellement l'agent) et `templates/skills/my-project-os/SKILL.md` (les 7 modes de l'assistant).
+- **1 heure** : [Vision](docs/vision.md), [Principes](docs/principles.md), [Gouvernance](docs/governance.md), [Cycle de vie et de travail](docs/lifecycle.md), puis `templates/core/AGENTS.md` (ce que lit réellement l'agent) et `templates/skills/my-project-os/SKILL.md` (les 7 modes de l'assistant).
 - **Je veux l'adopter** : [Installation par un agent](docs/INSTALL-AGENT.md), [Enforcement](docs/enforcement.md), [Versionnement](docs/versioning.md), puis `DECISIONS.md` pour comprendre les choix avant de les remettre en cause.
 
 ## Architecture
@@ -140,7 +134,7 @@ MonProjet/
    - **Au démarrage** : lire `PROJECT.md` → `PROGRESS.md` → `TASKS.md` → `CHANGELOG.md` → `DECISIONS.md`, produire *État actuel / Dernière action / Prochaine action / Points de vigilance*, lancer `check-update.sh` une fois.
    - **Pendant** : mettre à jour `PROGRESS.md` après toute avancée, logger dans `CHANGELOG.md`, consigner les décisions structurantes dans `DECISIONS.md`.
    - **En clôture** : produire le résumé (*fait / reste / décisions / risques / prochaine action*) **en premier**, déléguer la tenue des fichiers Core à un sous-agent, puis vider le contexte.
-4. Cycle de travail : **une tâche par itération**. Reprendre → exécuter une tâche → clôturer → vider le contexte → recommencer. La conversation est jetable, les fichiers font foi.
+4. [Cycle de vie et de travail](docs/lifecycle.md) : **une tâche par itération**. Reprendre → exécuter une tâche → clôturer → vider le contexte → recommencer. La conversation est jetable, les fichiers font foi.
 
 ## Mise à jour d'un projet
 
@@ -172,19 +166,7 @@ Le registre complet est dans [DECISIONS.md](DECISIONS.md). Celles-ci expliquent 
 
 ## La doctrine, en treize principes
 
-1. **Simplicité avant élégance** : couvrir 80 % des besoins avec une base simple.
-2. **Markdown-first** : lisible dans GitHub sans outil externe.
-3. **Human-friendly** : compréhensible sans être développeur.
-4. **Agent-friendly** : structuré pour être navigable par les agents.
-5. **Git-friendly** : versionnable proprement.
-6. **Une information, un seul endroit** : pas de double source.
-7. **Reprise à froid** : le critère ultime, un état fiable sans historique de conversation.
-8. **Validation humaine** sur les actions sensibles.
-9. **Les règles non négociables sont automatiques** : hooks, pas consignes.
-10. **Contexte progressif** : charger le détail seulement quand l'action le nécessite.
-11. **Dépendances transverses avant action** : analyser les impacts avant de modifier.
-12. **Suggestion, pas prescription unique** : un écart assumé et consigné est légitime.
-13. **Répondre avant de tenir les registres** : l'utilisateur ne doit pas attendre la tenue des fichiers de suivi.
+La formulation complète, le détail de chaque principe et les arbitrages qu'ils tranchent vivent dans [Principes](docs/principles.md), source unique : simplicité avant élégance, Markdown-first, human-friendly, agent-friendly, git-friendly, une information à un seul endroit, reprise à froid, validation humaine, règles non négociables automatiques, contexte progressif, dépendances transverses avant action, suggestion plutôt que prescription unique, réponse avant la tenue des registres.
 
 Interdit absolu : **jamais transformer une réponse de modèle en règle du système**. Une leçon devient canonique par décision humaine tracée (DEC-0036).
 
@@ -203,7 +185,7 @@ Toutes les skills du projet, la skill assistant `my-project-os` comprise, vivent
 ```
 MyProjectOS/
 ├── README.md / ROADMAP.md / CHANGELOG.md / DECISIONS.md
-├── docs/              # vision, principes, gouvernance, cycle de vie, enforcement, versionnement, nommage
+├── docs/              # vision, principes, gouvernance, cycle de vie et de travail, enforcement, versionnement, nommage
 ├── templates/
 │   ├── core/          # PROJECT, PROGRESS, CHANGELOG, TASKS, DECISIONS, AGENTS, CLAUDE (socle)
 │   ├── configuration/ # gabarits des dossiers 97_gouvernance/ et 98_configuration/
@@ -222,8 +204,7 @@ MyProjectOS/
 - [Vision](docs/vision.md) : le problème et la promesse « Reprends le projet ».
 - [Principes](docs/principles.md) : les règles qui tranchent les arbitrages.
 - [Gouvernance](docs/governance.md) : qui met à jour quoi, quand, et ce qui exige une validation humaine.
-- [Cycle de vie](docs/lifecycle.md) : de la création à l'archivage.
-- [Cycle de travail](docs/cycle-de-travail.md) : une tâche par itération, clôture, contexte vidé, reprise à froid.
+- [Cycle de vie et de travail](docs/lifecycle.md) : de la création à l'archivage, et le rythme d'exécution — une tâche par itération, clôture, contexte vidé, reprise à froid.
 - [Installation par un agent](docs/INSTALL-AGENT.md) : création sur dossier vierge ou adoption d'un projet existant.
 - [Enforcement](docs/enforcement.md) : les trois couches, les hooks, le contrôle à la demande.
 - [Versionnement](docs/versioning.md) : numérotation, mise à jour des projets, publication d'une release.

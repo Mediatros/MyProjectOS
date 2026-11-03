@@ -19,7 +19,7 @@ Action : lecture allégée (DEC-0051, détail dans `docs/governance.md`) — `PR
 - **Prochaine action**
 - **Points de vigilance**
 
-C'est le mode par défaut. Aucun historique de conversation requis. La reprise débouche sur **une** tâche : celle de l'itération (voir `docs/cycle-de-travail.md`).
+C'est le mode par défaut. Aucun historique de conversation requis. La reprise débouche sur **une** tâche : celle de l'itération (voir `docs/lifecycle.md`).
 
 ### 2. Orientation
 Déclencheur : « Où je range ça ? », un document arrive, une info doit être consignée, on lance une feature.

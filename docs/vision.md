@@ -25,7 +25,7 @@ Pour les projets **Code** s'ajoute : **la stack est-elle validée, et quels fich
 
 - Une **méthode** d'organisation, ses templates, ses règles et ses exemples.
 - Un système **documentaire** versionné, pilotable par Claude Code (Mac) et Hermès (VPS).
-- Un cadre **unifié** : un même socle Core, deux extensions (Life, Code), un type Hybrid.
+- Un cadre **unifié** : un même socle Core, deux extensions de domaine (Life, Code), une extension transverse (Knowledge), un type Hybrid.
 
 ## Ce que le système n'est pas
 

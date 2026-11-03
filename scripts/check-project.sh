@@ -5,22 +5,30 @@
 #                                                  AGENTS.md + CLAUDE.md (rituel de reprise)
 #         check-project.sh --socle-refus [chemin]  consigne le refus de l'alignement
 #                                                  jusqu'à la prochaine version de la méthode
+#         check-project.sh --progres [chemin]      contrôle rapide de PROGRESS.md seul :
+#                                                  budget, lignes barrées, tâches closes citées
+#         check-project.sh --progres-refus [chemin] consigne le refus de la compaction
+#                                                  jusqu'à la prochaine version de la méthode
 # Signale sans bloquer : fichiers sacrés manquants, extensions incomplètes,
 # PROGRESS périmé, placeholders non substitués, références DEC-/CHG- cassées.
 # POSIX sh. Aucune dépendance obligatoire (git facultatif).
 # Code de sortie : 0 si aucun problème, 1 si au moins un FAIL, 0 si seulement des WARN.
-# En --socle : 0 paire conforme, 2 alignement à proposer, 3 alignement refusé
-# pour la version courante (ne pas reproposer).
+# En --socle et --progres : 0 conforme, 2 à proposer, 3 refusé pour la version
+# courante (ne pas reproposer).
 
 set -u
 
 MODE=complet
+REFUS_CLE=""
 case "${1:-}" in
     --socle) MODE=socle; shift ;;
-    --socle-refus) MODE=refus; shift ;;
+    --socle-refus) MODE=refus; REFUS_CLE=alignement-socle-agent; shift ;;
+    --progres) MODE=progres; shift ;;
+    --progres-refus) MODE=refus; REFUS_CLE=compaction-progres; shift ;;
 esac
 TARGET=${1:-.}
 STALE_DAYS=14
+PROGRESS_MAX_OCTETS=20000
 REPO=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 
 FAILS=0
@@ -102,11 +110,75 @@ if [ "$MODE" = refus ]; then
     {
         printf '%s\n' "# Préférences sur les propositions de l'assistant MyProjectOS : <clé>=<version de la méthode au refus>."
         printf '%s\n' "# Le refus tombe à la prochaine mise à jour de la méthode. Supprimer une ligne pour réactiver la proposition."
-        grep -v '^#' "$PREFS" 2>/dev/null | grep -v '^alignement-socle-agent='
-        printf 'alignement-socle-agent=%s\n' "$SOCLE_VER"
+        grep -v '^#' "$PREFS" 2>/dev/null | grep -v "^$REFUS_CLE="
+        printf '%s=%s\n' "$REFUS_CLE" "$SOCLE_VER"
     } > "$PREFS.tmp" && mv "$PREFS.tmp" "$PREFS"
-    echo "Refus consigné (alignement-socle-agent=$SOCLE_VER dans .myprojectos/preferences) : l'assistant ne reproposera plus l'alignement de la paire avant la prochaine mise à jour de la méthode."
+    if [ "$REFUS_CLE" = compaction-progres ]; then
+        echo "Refus consigné ($REFUS_CLE=$SOCLE_VER dans .myprojectos/preferences) : l'assistant ne reproposera plus la compaction de PROGRESS.md avant la prochaine mise à jour de la méthode."
+    else
+        echo "Refus consigné ($REFUS_CLE=$SOCLE_VER dans .myprojectos/preferences) : l'assistant ne reproposera plus l'alignement de la paire avant la prochaine mise à jour de la méthode."
+    fi
     exit 0
+fi
+
+# PROGRESS.md se remplace, il ne s'empile pas (DEC-0057). Trois signaux, jamais
+# bloquants, valables avec ou sans sujets : budget en octets hors bloc projeté,
+# lignes barrées, tâche cochée dans TASKS.md encore citée comme à faire.
+controle_progres() {
+    _pg_issue=0
+    _pg="$TARGET/PROGRESS.md"
+    [ -f "$_pg" ] || return 0
+    _pg_hors=$(awk 'index($0, "<!-- sujets:debut") == 1 { b = 1; next } index($0, "<!-- sujets:fin") == 1 { b = 0; next } !b' "$_pg")
+    _pg_oct=$(printf '%s\n' "$_pg_hors" | wc -c | tr -d ' ')
+    if [ "$_pg_oct" -gt "$PROGRESS_MAX_OCTETS" ]; then
+        warn "PROGRESS.md : $_pg_oct octets hors bloc projeté (budget $PROGRESS_MAX_OCTETS) : compaction à proposer (skill my-project-os)"
+        _pg_issue=1
+    fi
+    _pg_barres=$(printf '%s\n' "$_pg_hors" | grep -c '~~')
+    if [ "$_pg_barres" -gt 0 ]; then
+        warn "PROGRESS.md : $_pg_barres ligne(s) barrée(s) : ce qui est fait sort du fichier à la clôture"
+        _pg_issue=1
+    fi
+    if [ -f "$TARGET/TASKS.md" ]; then
+        _pg_closes=$(LC_ALL=C awk '
+            NR == FNR {
+                if (match($0, /^[ \t]*- \[[xX]\] (\*\*)?T[-A-Za-z0-9.]*/)) {
+                    t = substr($0, RSTART, RLENGTH); sub(/^.*\] (\*\*)?/, "", t); sub(/[.-]+$/, "", t)
+                    closes[t] = 1
+                }
+                next
+            }
+            FNR == 1 && $0 == "---" { s = 1; fm = 1; next }
+            fm && $0 == "---" { s = 0; fm = 0; next }
+            /^## / { s = ($0 ~ /^## (Travail en cours|Prochaines étapes)/); next }
+            s {
+                n = split($0, m, /[^-A-Za-z0-9.]+/)
+                for (i = 1; i <= n; i++) {
+                    t = m[i]; sub(/[.-]+$/, "", t)
+                    if ((t in closes) && !(t in vu)) { vu[t] = 1; l = l " " t }
+                }
+            }
+            END { print l }' "$TARGET/TASKS.md" "$_pg")
+        if [ -n "$_pg_closes" ]; then
+            warn "PROGRESS.md : tâche(s) cochée(s) dans TASKS.md encore citée(s) dans l'en-tête, « Travail en cours » ou « Prochaines étapes », à vérifier :$_pg_closes"
+            _pg_issue=1
+        fi
+    fi
+    [ "$_pg_issue" -eq 0 ] && ok "PROGRESS.md compact ($_pg_oct octets hors bloc projeté, budget $PROGRESS_MAX_OCTETS), sans ligne barrée ni tâche close citée"
+    _pg_refus=$(sed -n 's/^compaction-progres=//p' "$PREFS" 2>/dev/null | tail -n 1)
+    return 0
+}
+
+if [ "$MODE" = progres ]; then
+    echo "PROGRESS.md compact :"
+    controle_progres
+    [ "$_pg_issue" -eq 0 ] && exit 0
+    if [ -n "$_pg_refus" ] && [ "$_pg_refus" = "$SOCLE_VER" ]; then
+        echo "  Compaction refusée pour v$_pg_refus (.myprojectos/preferences) : ne pas la reproposer avant la prochaine mise à jour de la méthode."
+        exit 3
+    fi
+    echo "  Compaction à proposer (skill my-project-os). Refus durable : sh scripts/check-project.sh --progres-refus ."
+    exit 2
 fi
 
 # Type du projet, lu dans le frontmatter de PROJECT.md.
@@ -453,6 +525,10 @@ if [ -f "$TARGET/PROGRESS.md" ]; then
         fi
     fi
 fi
+
+# --- 3bis. PROGRESS.md compact (DEC-0057) --------------------------------------
+echo "PROGRESS.md compact :"
+controle_progres
 
 # --- 4. Placeholders résiduels -----------------------------------------------
 echo "Substitution des gabarits :"

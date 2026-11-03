@@ -4,7 +4,7 @@
 # Lancé explicitement par l'agent en fin d'itération Code/Hybrid. Jamais branché
 # au hook Stop sans RETEX démontrant que ce n'est pas trop bruyant.
 # Tout est informatif sauf deux cas bloquants (arbitrage humain, DEC-0046) :
-#   - fichiers modifiés non consignés dans PROGRESS.md ;
+#   - fichiers modifiés consignés ni dans PROGRESS.md ni dans CHANGELOG.md ;
 #   - PROGRESS.md périmé (> 14 jours).
 # Sortie lisible par un non-développeur. Code 1 seulement si bloquant.
 # POSIX sh.
@@ -50,6 +50,10 @@ if command -v git >/dev/null 2>&1 && git rev-parse --is-inside-work-tree >/dev/n
             case "$f" in \"*\") f=${f#\"}; f=${f%\"} ;; esac
             _cited=0
             grep -qF "$(basename -- "$f")" PROGRESS.md && _cited=1
+            # Le détail d'un changement a sa place dans CHANGELOG.md (DEC-0057) : seules
+            # les lignes ajoutées depuis le dernier commit comptent, sinon toute mention
+            # ancienne du fichier suffirait et le contrôle ne bloquerait plus rien.
+            [ "$_cited" -eq 0 ] && git diff HEAD -- CHANGELOG.md 2>/dev/null | grep '^+' | grep -qF "$(basename -- "$f")" && _cited=1
             # Fichier d'un sujet (02_*/Sxx_*/...) : consigné dans le PROGRESS.md de
             # ce sujet suffit, le parent n'en porte qu'une projection (DEC-0053).
             if [ "$_cited" -eq 0 ]; then
@@ -58,11 +62,11 @@ if command -v git >/dev/null 2>&1 && git rev-parse --is-inside-work-tree >/dev/n
                     _cited=1
                 fi
             fi
-            [ "$_cited" -eq 1 ] || { fail "$(basename -- "$f") modifié mais absent de PROGRESS.md (racine ou du sujet) — mets l'état à jour"; _unconsigned=1; }
+            [ "$_cited" -eq 1 ] || { fail "$(basename -- "$f") modifié mais absent de PROGRESS.md (racine ou du sujet) et de CHANGELOG.md — consigne le changement"; _unconsigned=1; }
         done <<EOF_MOD
 $_modified
 EOF_MOD
-        [ "$_unconsigned" -eq 0 ] && ok "changements reflétés dans PROGRESS.md"
+        [ "$_unconsigned" -eq 0 ] && ok "changements reflétés dans PROGRESS.md ou CHANGELOG.md"
     fi
 else
     echo "  [i]    hors dépôt git : contrôle d'état git ignoré"

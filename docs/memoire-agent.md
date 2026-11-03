@@ -43,7 +43,7 @@ Une méthode qui revient devient une skill : un dossier avec ses étapes, ses pr
 Un agent qui ne perd rien accumule les contradictions et les faits périmés. Trois mécanismes jouent ce rôle :
 
 - `99_archive/` est une zone froide : ce qui y est rangé n'est jamais chargé par la reprise, seulement consulté sur demande (DEC-0041) ;
-- `PROGRESS.md` est purgé pour rester un état, jamais un journal ;
+- `PROGRESS.md` se remplace au lieu de s'empiler pour rester un état, jamais un journal : au-delà d'un budget de 20 Ko, avec des lignes barrées ou une tâche close encore citée comme à faire, le contrôle le signale et l'assistant propose une compaction que l'humain valide, l'ancienne version restant dans `99_archive/` ;
 - `check-project.sh` signale un `PROGRESS.md` ou un sujet actif qui n'a pas été mis à jour depuis plus de 14 jours, et un sujet clos depuis plus de 30 jours à archiver. Ce sont des avertissements, jamais des blocages, et un sujet en pause peut dormir sans être signalé.
 
 ## Ce que la méthode choisit de ne pas faire
@@ -61,4 +61,4 @@ Le volume peut un jour justifier un outil de mémoire externe (recherche sémant
 - [Vision](vision.md) : le problème et la promesse « Reprends le projet ».
 - [Gouvernance](governance.md) : les rituels de session (démarrage, pendant, clôture).
 - [Skills portables](skills-portables.md) : le savoir-faire, agent par agent.
-- [Cycle de travail](cycle-de-travail.md) : une tâche par itération, contexte vidé entre deux.
+- [Cycle de vie et de travail](lifecycle.md) : une tâche par itération, contexte vidé entre deux.

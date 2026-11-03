@@ -99,6 +99,7 @@ Il signale, sans rien modifier :
 - **alignement de version** : l'empreinte `version_methode` du projet comparée à `VERSION` ;
 - **fichiers sacrés** manquants (Core, puis extensions Life / Code / Knowledge selon le `type:` déclaré dans `PROJECT.md`) ;
 - **PROGRESS périmé** : `derniere_maj` absent, illisible, ou plus vieux que 14 jours ;
+- **PROGRESS non compact** (section 3bis, DEC-0057, avec ou sans sujets) : plus de 20 000 octets hors bloc projeté, lignes barrées, tâche cochée dans `TASKS.md` encore citée dans l'en-tête, « Travail en cours » ou « Prochaines étapes ». Faux positif assumé : une tâche close citée dans un chantier encore vivant ; seul un identifiant est comparé, une contradiction de sens n'est pas détectée. Lancé seul à la reprise, à la clôture et après une mise à jour de la méthode par `--progres` (0 conforme, 2 compaction à proposer, 3 refus consigné par `--progres-refus` jusqu'à la version suivante), sans parcourir le projet ;
 - **placeholders** de gabarit non substitués (nom du projet resté en balise) ;
 - **références cassées** : un `DEC-XXXX` ou `CHG-YYYYMMDD-HHMM` cité quelque part mais absent du registre correspondant ;
   - `99_archive/` est exclu des scans croisés de contenu depuis DEC-0041 : zone froide consultée sur demande, ses identifiants ne déclenchent pas d'avertissement (repo méthode uniquement) ;
@@ -147,8 +148,8 @@ Un projet qui suit plusieurs sujets de fond (`02_sujets/Sxx_*/`, `structures/lif
 
 Commande **explicite** (`sh scripts/check-iteration.sh`), lancée par l'agent en clôture d'une itération Code/Hybrid (étape 4 du mode 4 de la skill). Jamais branchée au hook Stop : un contrôle automatique à chaque fin de réponse serait trop bruyant ; il faudra un RETEX démontrant le contraire.
 
-- **Vérifie** : dépôt git propre ; fichiers modifiés consignés dans `PROGRESS.md` (un fichier sous `02_*/Sxx_*/` est accepté s'il est cité dans le `PROGRESS.md` de ce sujet, DEC-0053) ; fraîcheur de `PROGRESS.md` ; prochaine action déclarée ; si `TEST_PLAN.md` existe, rappel des commandes de validation à exécuter.
-- **Bloque** seulement deux cas (arbitrage humain) : fichiers modifiés absents de `PROGRESS.md`, et `PROGRESS.md` périmé (> 14 jours). Tout le reste est informatif — un check de clôture ne juge pas des tests qu'il ne peut pas évaluer.
+- **Vérifie** : dépôt git propre ; fichiers modifiés consignés dans `PROGRESS.md` ou dans les lignes de `CHANGELOG.md` ajoutées depuis le dernier commit (DEC-0057 ; un fichier sous `02_*/Sxx_*/` est accepté s'il est cité dans le `PROGRESS.md` de ce sujet, DEC-0053) ; fraîcheur de `PROGRESS.md` ; prochaine action déclarée ; si `TEST_PLAN.md` existe, rappel des commandes de validation à exécuter.
+- **Bloque** seulement deux cas (arbitrage humain) : fichiers modifiés absents de `PROGRESS.md` et de `CHANGELOG.md`, et `PROGRESS.md` périmé (> 14 jours). Tout le reste est informatif — un check de clôture ne juge pas des tests qu'il ne peut pas évaluer.
 - **Aucune exigence artificielle** pour les projets documentaires : sans git ni TEST_PLAN, la section correspondante est silencieuse.
 - **Rollback** : retirer `scripts/check-iteration.sh` du projet et son entrée du manifest.
 

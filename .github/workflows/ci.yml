@@ -152,3 +152,6 @@ jobs:
 
       - name: Paire AGENTS.md + CLAUDE.md (gabarit et contrôle de dérive, DEC-0055)
         run: sh scripts/tests/test-socle-agent.sh
+
+      - name: PROGRESS.md compact (budget, cohérence avec TASKS.md, DEC-0057)
+        run: sh scripts/tests/test-progress-compact.sh

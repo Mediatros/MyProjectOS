@@ -88,7 +88,9 @@ Points de vigilance : <problèmes ouverts, actions à valider>
    - **code 3** (refus consigné pour la version installée) → ne rien dire, sauf si l'utilisateur pose la question.
    - « Pas maintenant » ou une réponse évasive n'est pas un refus durable : ne plus en parler de la session, reproposer à la reprise suivante. Seul un refus explicite (« ne me le propose plus », « ça ne m'intéresse pas ») se consigne, par `sh scripts/check-project.sh --socle-refus .`. Confirmer ensuite en une phrase : c'est noté dans `.myprojectos/preferences`, lu par tous les agents du projet, et la proposition reviendra après la prochaine mise à jour de la méthode.
 
-5. Proposer de démarrer l'itération sur la prochaine action, et rien d'autre. Rester court : ne pas recracher le contenu des fichiers, en faire la synthèse.
+5. **Vérifier `PROGRESS.md`**, à chaque reprise : `sh scripts/check-project.sh --progres .`. Mêmes règles que pour la paire : code 0 ou 3, ne rien dire ; code 2, annoncer en une phrase ce qui est signalé et proposer la compaction (section « Compaction de `PROGRESS.md` ») ; « pas maintenant », ne plus en parler de la session ; refus explicite, `sh scripts/check-project.sh --progres-refus .`.
+
+6. Proposer de démarrer l'itération sur la prochaine action, et rien d'autre. Rester court : ne pas recracher le contenu des fichiers, en faire la synthèse.
 
 ## Mode 2 — Orientation
 
@@ -125,7 +127,7 @@ En cas de doute sur l'ampleur : choisir le complet.
 
 Déclencheurs : « C'est quoi ce fichier ? », « Pourquoi cette règle ? », utilisateur qui veut comprendre.
 
-Expliquer en langage simple un fichier, une convention, un identifiant, un dossier ou un principe. Donner le rôle et le « pourquoi », pas seulement la définition. Adapter au profil non-développeur. Pour le détail, renvoyer au dossier `docs/` du dépôt méthode (`governance`, `principles`, `lifecycle`, `cycle-de-travail`, `NAMING-CONVENTIONS`, `glossary`, `versioning`).
+Expliquer en langage simple un fichier, une convention, un identifiant, un dossier ou un principe. Donner le rôle et le « pourquoi », pas seulement la définition. Adapter au profil non-développeur. Pour le détail, renvoyer au dossier `docs/` du dépôt méthode (`governance`, `principles`, `lifecycle` (cycle de vie et cycle de travail), `NAMING-CONVENTIONS`, `glossary`, `versioning`).
 
 ## Mode 4 — Clôture
 
@@ -142,13 +144,13 @@ Prochaine action : <...>
 ```
 
 2. Déléguer, en parallèle ou juste après le résumé, la mise à jour des fichiers Core à un sous-agent (`general-purpose`, modèle le moins cher qui suffit) :
-   - `PROGRESS.md` : refléter l'état réel **et** mettre à jour son bloc d'en-tête (`derniere_maj`, `prochaine_action`, `statut`). C'est une règle immuable. Sur un sujet : d'abord le `PROGRESS.md` du sujet (en-tête compris), puis `sh scripts/sync-progress.sh .` pour projeter le parent ; son bloc « sujets » ne s'édite pas à la main.
+   - `PROGRESS.md` : refléter l'état réel **et** mettre à jour son bloc d'en-tête (`derniere_maj`, `prochaine_action`, `statut`). C'est une règle immuable. Réécrire les faits à leur place plutôt qu'ajouter un paragraphe daté, renvoyer à l'entrée `CHG-` sans la raconter, retirer ce qui est fait. Sur un sujet : d'abord le `PROGRESS.md` du sujet (en-tête compris), puis `sh scripts/sync-progress.sh .` pour projeter le parent ; son bloc « sujets » ne s'édite pas à la main.
    - `CHANGELOG.md` : ajouter une entrée `CHG-YYYYMMDD-HHMM` pour ce qui a changé.
    - `DECISIONS.md` : `DEC-XXXX` pour toute décision structurante prise (contexte, options, choix, raison, conséquences).
    - `TASKS.md` : cocher les tâches faites, ajouter celles qui apparaissent.
    - Le sous-agent vérifie aussi la reprise à froid : « un agent qui ne lit que les fichiers pourrait-il reprendre ? » Si non, il complète PROGRESS avant de rendre la main.
 3. Une fois le sous-agent terminé, ajouter une courte mention de confirmation (ex. « PROGRESS.md, CHANGELOG.md à jour ») sans reprendre le contenu déjà donné dans le résumé.
-4. Pour une itération Code/Hybrid, lancer `sh scripts/check-iteration.sh` (A4) et traiter les bloquants avant de déclarer la clôture : fichiers modifiés non consignés dans PROGRESS.md, PROGRESS périmé. Si `TEST_PLAN.md` existe, exécuter les commandes de validation qu'il déclare et consigner le résultat.
+4. Lancer `sh scripts/check-project.sh --progres .`, avec les règles de l'étape 5 du Mode 1, sauf si la compaction a déjà été écartée pendant cette session. Pour une itération Code/Hybrid, lancer aussi `sh scripts/check-iteration.sh` (A4) et traiter les bloquants avant de déclarer la clôture : fichiers modifiés consignés ni dans PROGRESS.md ni dans CHANGELOG.md, PROGRESS périmé. Si `TEST_PLAN.md` existe, exécuter les commandes de validation qu'il déclare et consigner le résultat.
 5. **Si un push a eu lieu pendant la session et que le projet a une intégration continue** : attendre le verdict du run (`gh run watch --exit-status`) avant de déclarer la clôture. « Le commit est arrivé sur le dépôt » ne prouve pas qu'il passe les contrôles, et un commit étiqueté `docs:` peut casser un job de lint. Un run rouge se remonte immédiatement à l'humain, avec la cause et le lien, et se traite avant le push suivant.
 6. Suggérer de vider le contexte (`/clear`) : la prochaine itération repartira des fichiers.
 
@@ -215,7 +217,7 @@ Workflow imposé, jamais raccourci :
    ```
 
    Les anciens artefacts sont sauvegardés dans `99_archive/methode-avant-vX.Y.Z/`.
-5. **Vérifier et tracer** : `sh scripts/check-project.sh` sans bloquant, puis entrée `CHG-` dans le `CHANGELOG.md` du projet (« migration méthode vA.B.C → vX.Y.Z »). La mise à jour change la version : un refus d'alignement consigné pour l'ancienne version ne vaut plus. Si `sh scripts/check-project.sh --socle .` rend le code 2, proposer l'alignement (section « Alignement de la paire d'instructions »), avec la même porte de sortie qu'au Mode 1.
+5. **Vérifier et tracer** : `sh scripts/check-project.sh` sans bloquant, puis entrée `CHG-` dans le `CHANGELOG.md` du projet (« migration méthode vA.B.C → vX.Y.Z »). La mise à jour change la version : un refus d'alignement consigné pour l'ancienne version ne vaut plus. Si `sh scripts/check-project.sh --socle .` rend le code 2, proposer l'alignement (section « Alignement de la paire d'instructions »), avec la même porte de sortie qu'au Mode 1. Puis `sh scripts/check-project.sh --progres .` : sur le code 2, proposer tout de suite la compaction, avec les règles de l'étape 5 du Mode 1.
 6. **Offrir le passage du parc de skills en mode portable**, une fois la mise à jour appliquée. Si le projet porte des skills ailleurs que dans `98_configuration/skills/` (dossiers d'agent, copies par agent, skills écrites pour une seule machine), le signaler et proposer la bascule, en expliquant le bénéfice en une phrase : une skill générique posée dans le catalogue devient utilisable par **tous** les agents du projet, avec une seule source à éditer et plus aucune copie qui dérive. Renvoyer vers `templates/skills/_squelette/` et vers le tableau de bord du parc (Mode 2). Si deux agents portent des variantes de la même skill, le dire : c'est le signal de les fusionner avant qu'elles ne divergent davantage. **Offrir, ne rien migrer d'autorité**, et ne pas reproposer à chaque session si l'utilisateur décline. Signaler aussi, une fois la mise à jour appliquée : une ancienne copie physique de `my-project-os` restée hors `98_configuration/skills/` au lieu du lien symbolique attendu ; un `AGENTS.md` de projet resté sur la formulation « Skills selon l'agent » au lieu de « Skills du projet » ; et, si la version de départ du projet était antérieure à `0.29.0`, l'absence de `97_gouvernance/README.md` (la migration ne le crée qu'une fois, au franchissement de ce seuil précis, pas à chaque mise à jour ultérieure).
 
 ## Alignement de la paire d'instructions
@@ -236,12 +238,33 @@ Workflow imposé, jamais raccourci :
 4. Montrer le diff et obtenir la validation avant d'écrire. Aucune réécriture silencieuse.
 5. Vérifier : `sh scripts/check-project.sh --socle .` rend le code 0. Tracer par une entrée `CHG-` dans le `CHANGELOG.md` du projet.
 
+## Compaction de `PROGRESS.md`
+
+**Pourquoi le proposer, en une ou deux phrases simples** : ce fichier est lu en entier à chaque reprise. Ce qui y traîne coûte du contexte à chaque session, et une information périmée peut être prise pour vraie.
+
+**Principe** : on retire ce qui est dépassé, jamais ce qui est seulement ancien ou long. Une obligation, une échéance ou un risque encore vivant reste, quel que soit son âge. Une tâche close citée dans un chantier encore vivant n'est pas forcément une erreur : vérifier avant de retirer.
+
+**Procédure**, une fois l'accord donné :
+
+1. Si `PROGRESS.md` porte les marqueurs `sujets:debut` et `sujets:fin`, et que l'`AGENTS.md` du projet ne l'interdit pas, lancer `sh scripts/sync-progress.sh .`. Une règle locale contraire s'applique. Vérifier qu'aucune copie `*sync-conflict*` de `PROGRESS.md` n'existe : sinon, la résoudre d'abord.
+2. Copier le fichier tel quel dans `99_archive/PROGRESS-YYYY-MM-DD-avant-compaction.md`. Rien n'est perdu.
+3. Classer chaque bloc, en-tête compris : `prochaine_action` revient à une seule ligne, le reste de ce champ part vers le corps du fichier ou `TASKS.md`.
+   - **état présent** → reste, réécrit en quelques lignes ;
+   - **historique** → sort ; s'il n'a pas d'entrée `CHG-`, en créer une avant de le retirer ;
+   - **décision** → une ligne et le renvoi à sa `DEC-` ; sans `DEC-` alors qu'elle est structurante, la créer ;
+   - **tâche** → `TASKS.md` ;
+   - **savoir durable** (fait établi, procédure) → son document de référence, ou le `PROGRESS.md` ou les notes du sujet concerné s'ils existent déjà, avec un renvoi. Une compaction ne crée pas de progrès locaux : ce passage est une migration à part ;
+   - **refus actif de l'utilisateur** → reste, dans « Contraintes importantes ».
+4. Montrer le résultat et ce qui part, bloc par bloc, et obtenir la validation avant d'écrire. Une contradiction entre deux fichiers ne se tranche pas en silence : la montrer, l'utilisateur choisit.
+5. Écrire, mettre à jour le bloc d'en-tête, tracer par une entrée `CHG-` et signaler la copie dans `99_archive/INDEX.md` si ce fichier existe.
+6. Vérifier : `sh scripts/check-project.sh --progres .` rend le code 0, ou chaque signalement restant est justifié à l'utilisateur.
+
 ## Garde-fous (toujours)
 
 - Tu proposes et éclaires les choix structurants (options, avantages, inconvénients, recommandation) ; l'humain tranche.
 - Validation humaine obligatoire avant (liste Core, `AGENTS.md`/`templates/core/AGENTS.md`, DEC-0050) : suppression massive de fichiers ou de dossiers, réorganisation de l'arborescence, modification de fichiers de configuration critiques, action affectant un système partagé ou distant (push, déploiement), action juridique ou administrative sensible. S'y ajoutent, spécifiques à cette skill : changement de stack (Code), mise à jour de la méthode (Mode 7).
 - Instructions d'agent : toujours la paire, à la racine comme dans un dossier de zone. `AGENTS.md` porte tout le contenu, `CLAUDE.md` ne contient que la ligne `@AGENTS.md`. Ne jamais écrire dans `CLAUDE.md` au-delà de cette ligne, ne jamais lancer `/init` ni `/import` de Claude Code dans le projet. Tout écart signalé se traite par la section « Alignement de la paire d'instructions » : un arbitrage proposé, jamais une réécriture silencieuse. Une paire de zone (`02_sujets/Sxx_…/`, `05_specs/`, `src/`) se charge seule quand l'agent travaille dans le dossier : ne pas la lire au démarrage ; proposer d'en créer une (gabarit `AGENTS_DOSSIER.md` du dépôt méthode) seulement quand une règle propre à la zone a déjà dû être répétée, et sur validation humaine.
-- `PROGRESS.md` n'est jamais un journal. L'historique daté va dans `CHANGELOG.md`. Dans un projet organisé par sujets, le bloc « sujets » du `PROGRESS.md` racine est généré : ne jamais l'éditer à la main, corriger l'en-tête du sujet concerné (DEC-0053).
+- `PROGRESS.md` n'est jamais un journal, il se remplace au lieu de s'empiler. L'historique daté va dans `CHANGELOG.md`. Dans un projet organisé par sujets, le bloc « sujets » du `PROGRESS.md` racine est généré : ne jamais l'éditer à la main, corriger l'en-tête du sujet concerné (DEC-0053).
 - Pour une demande métier dans un projet Knowledge : `SUJETS.md` d'abord, source fraîche prioritaire avant toute synthèse.
 - Une skill disponible pour un agent ne l'est pas forcément pour un autre (Claude Code : `.claude/skills/` ou `~/.claude/skills/` ; Codex, support natif depuis déc. 2025 : `.agents/skills/` en projet, vérifié par exécution ; OpenCode : rien à poser, il découvre `.claude/skills/` et `.agents/skills/` ; Hermès, standard agentskills.io : le catalogue du projet est déclaré en `skills.external_dirs` dans la configuration du profil, et le dossier scanné est celui du profil actif, pas le dossier global). Ne suppose jamais qu'une skill posée pour un agent l'est pour un autre. Une skill de projet ne se double jamais dans le dossier personnel d'un agent (ex. `~/.claude/skills/<même nom>`) : elle masquerait silencieusement la source du projet, Claude Code exécutant la copie personnelle avant celle du projet (cas réel corrigé une fois : une copie globale datée du 3 août masquait la copie projet). Un agent sans mécanisme de découverte natif se rabat sur la lecture directe : il lit `98_configuration/skills/<skill>/SKILL.md` quand `AGENTS.md` le lui indique.
 - À la création de toute nouvelle skill technique dans un projet (outil du catalogue ou skill bespoke), proposer systématiquement de la poser en source canonique `98_configuration/skills/<skill>/` avec un lien symbolique relatif vers l'emplacement natif de chaque agent présent sur le projet (Claude Code, Codex ; Hermès reçoit le catalogue par déclaration `skills.external_dirs`, sans copie ni lien). Jamais imposé : une réponse négative suffit, pas de re-proposition à chaque session.
