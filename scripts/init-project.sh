@@ -307,10 +307,36 @@ claude_md_ancien_renvoi() {
 CLAUDE_MD_ALERTE="non conforme à la paire (contenu à fusionner dans AGENTS.md, puis CLAUDE.md réduit à la ligne @AGENTS.md ; voir la section « Socle agent » de check-project.sh)"
 AGENTS_MD_ALERTE="sans les rituels de la méthode (section « Rituels de session » absente) : y fusionner le gabarit templates/core/AGENTS.md ; l'assistant le propose au démarrage"
 
+MIGRATION_PROGRES_URL="https://raw.githubusercontent.com/Mediatros/MyProjectOS/main/docs/migration-progres-locaux.md"
+
 if [ "$WANT_UPDATE" -eq 1 ]; then
     if [ ! -f "$TARGET/PROJECT.md" ]; then
         echo "Pas de PROJECT.md dans '$TARGET' : --update-method s'applique à un projet MyProjectOS existant." >&2
         exit 1
+    fi
+    # Progrès locaux exigés (DEC-0058) : un sujet sans PROGRESS.md arrête la mise à
+    # jour avant toute écriture, sans option de contournement. Le message s'adresse
+    # à l'agent, car la skill du projet peut être trop ancienne pour connaître la règle.
+    _sans_progres=""
+    for _sd in "$TARGET"/02_*/S[0-9][0-9]_*/; do
+        [ -d "$_sd" ] || continue
+        [ -f "${_sd}PROGRESS.md" ] && continue
+        _srel=${_sd#"$TARGET"/}
+        _sans_progres="$_sans_progres
+  - $_srel"
+    done
+    if [ -n "$_sans_progres" ]; then
+        cat >&2 <<EOF_PROGRES
+Mise à jour arrêtée : aucun fichier n'a été modifié.
+Ce projet a des sujets sans PROGRESS.md local :$_sans_progres
+
+CONSIGNE POUR L'AGENT : ne crée rien à ce stade et ne contourne pas ce contrôle.
+1. Explique l'avantage à l'utilisateur : un suivi par sujet, une ligne par sujet dans le PROGRESS.md général, des reprises moins coûteuses.
+2. Demande-lui : « Je crée les progrès locaux à partir des fichiers du projet ? » (oui ou non).
+3. Sur non : la mise à jour ne se fait pas, y compris les correctifs. Dis-lui pourquoi et arrête-toi.
+4. Sur oui : lis et suis la procédure : $MIGRATION_PROGRES_URL
+EOF_PROGRES
+        exit 3
     fi
     OLD=""
     if [ -f "$TARGET/$MANIFEST_REL" ]; then
@@ -407,6 +433,13 @@ EOF_REFRESH
     echo "Fait. Aucun fichier de contenu touché. À faire ensuite :"
     echo "  1. consigner la migration dans le CHANGELOG.md du projet (entrée CHG-) ;"
     echo "  2. lancer sh scripts/check-project.sh pour vérifier la cohérence."
+    for _sd in "$TARGET"/02_*/S[0-9][0-9]_*/; do
+        [ -d "$_sd" ] || continue
+        if ! grep -q 'sujets:debut' "$TARGET/PROGRESS.md" 2>/dev/null; then
+            echo "  3. relier le PROGRESS.md général aux sujets, après accord : poser ses marqueurs, puis sh scripts/sync-progress.sh ; voir $MIGRATION_PROGRES_URL"
+        fi
+        break
+    done
     [ "$HOOKS_MERGE_PENDING" -eq 0 ] || exit 1
     exit 0
 fi

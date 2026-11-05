@@ -83,6 +83,8 @@ printf '# CLAUDE.md\n\nRègles épaisses écrites à la main.\n' > "$P/CLAUDE.md
 out=$(sh "$REPO/scripts/init-project.sh" "$P" --life --code --into-existing 2>&1)
 check "greffe : CLAUDE.md épais conservé mais signalé" "printf '%s' \"\$out\" | grep -q '! CLAUDE.md (déjà présent, conservé) : non conforme' && grep -q 'Règles épaisses' '$P/CLAUDE.md'"
 
+# Le sujet de test doit avoir son progrès local pour recevoir la mise à jour (DEC-0058).
+: > "$P/02_sujets/S01_Test/PROGRESS.md"
 out=$(sh "$REPO/scripts/init-project.sh" "$P" --update-method 2>&1)
 check "update-method : CLAUDE.md épais jamais réécrit, signalé" "printf '%s' \"\$out\" | grep -q '! CLAUDE.md non conforme' && grep -q 'Règles épaisses' '$P/CLAUDE.md'"
 

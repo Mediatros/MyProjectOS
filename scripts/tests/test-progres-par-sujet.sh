@@ -149,6 +149,56 @@ printf '{"hooks":{"PreToolUse":[{"matcher":"Write","hooks":[{"type":"command","c
 sh "$REPO/scripts/init-project.sh" "$P2" --update-method >/dev/null 2>&1
 check "--update-method : hook post-progress copié, câblé, permissions existantes conservées" "test -f '$P2/.claude/hooks/hook-post-progress.sh' && grep -q 'hook-post-progress' '$P2/.claude/settings.json' && grep -q 'Bash(ls:\*)' '$P2/.claude/settings.json' && test -f '$P2/scripts/sync-progress.sh' && test -f '$P2/scripts/sujet.sh'"
 
+# --- --update-method exige les progrès locaux (DEC-0058) ------------------------
+empreinte() { (cd "$1" && find . -print | LC_ALL=C sort && find . -type f -exec cksum {} + | LC_ALL=C sort); }
+P3="$TMPDIR/p-migration"
+sh "$REPO/scripts/init-project.sh" "$P3" --life >/dev/null 2>&1
+sh "$P3/scripts/sujet.sh" new "Avec suivi" "$P3" >/dev/null 2>&1
+sh "$P3/scripts/sujet.sh" new "Sans suivi" "$P3" >/dev/null 2>&1
+F3="$P3/02_sujets/S02_Sans_suivi/PROGRESS.md"
+cp "$F3" "$TMPDIR/s02.md"
+rm -f "$F3"
+empreinte "$P3" > "$TMPDIR/e1"
+rc=0; sh "$REPO/scripts/init-project.sh" "$P3" --update-method >"$TMPDIR/m.out" 2>&1 || rc=$?
+empreinte "$P3" > "$TMPDIR/e2"
+check "migration : sujet sans progrès, code dédié 3" "test $rc -eq 3"
+check "migration : arrêt avant toute écriture (empreintes identiques)" "cmp -s '$TMPDIR/e1' '$TMPDIR/e2'"
+check "migration : le message nomme le seul sujet manquant" "grep -q 'S02_Sans_suivi' '$TMPDIR/m.out' && ! grep -q 'S01_Avec_suivi' '$TMPDIR/m.out'"
+check "migration : le message porte la consigne pour l'agent et la procédure" "grep -q \"CONSIGNE POUR L'AGENT\" '$TMPDIR/m.out' && grep -q 'docs/migration-progres-locaux.md' '$TMPDIR/m.out'"
+check "migration : procédure présente dans docs/ et citée par la skill assistant" "test -f '$REPO/docs/migration-progres-locaux.md' && grep -q 'migration-progres-locaux.md' '$REPO/templates/skills/my-project-os/SKILL.md'"
+
+# install.sh : le message et le code traversent le téléchargement (clone local, entrée standard comme curl | sh).
+R3="$TMPDIR/depot-source"
+mkdir -p "$R3/scripts"
+cp "$REPO/scripts/init-project.sh" "$R3/scripts/"
+cp "$REPO/VERSION" "$R3/"
+(cd "$R3" && git init -q -b main && git add -A && git -c user.name=t -c user.email=t@t commit -qm init) >/dev/null 2>&1
+rc=0; MYPROJECTOS_REPO_URL="file://$R3" sh -s -- "$P3" --update-method <"$REPO/install.sh" >"$TMPDIR/i.out" 2>&1 || rc=$?
+empreinte "$P3" > "$TMPDIR/e3"
+check "install.sh : code 3 transmis, consigne visible, aucune annonce d'installation" "test $rc -eq 3 && grep -q \"CONSIGNE POUR L'AGENT\" '$TMPDIR/i.out' && ! grep -q 'MyProjectOS installé' '$TMPDIR/i.out'"
+check "install.sh : projet inchangé" "cmp -s '$TMPDIR/e1' '$TMPDIR/e3'"
+
+P4="$TMPDIR/p-greffe"
+mkdir -p "$P4/02_sujets/S01_Ancien"
+rc=0; sh "$REPO/scripts/init-project.sh" "$P4" --into-existing --life >/dev/null 2>&1 || rc=$?
+check "migration : --into-existing n'est pas concerné" "test $rc -eq 0 && test -f '$P4/PROJECT.md' && test ! -f '$P4/02_sujets/S01_Ancien/PROGRESS.md'"
+
+P5="$TMPDIR/p-sans-sujet"
+sh "$REPO/scripts/init-project.sh" "$P5" --life >/dev/null 2>&1
+mkdir -p "$P5/02_travail/Notes" "$P5/02_sujets/Divers"
+rc=0; sh "$REPO/scripts/init-project.sh" "$P5" --update-method >"$TMPDIR/n.out" 2>&1 || rc=$?
+check "migration : sans sujet et dossiers 02_* hors Sxx_, mise à jour normale" "test $rc -eq 0 && grep -q 'Artefacts rafraîchis' '$TMPDIR/n.out'"
+
+cp "$TMPDIR/s02.md" "$F3"
+rc=0; sh "$REPO/scripts/init-project.sh" "$P3" --update-method >"$TMPDIR/c.out" 2>&1 || rc=$?
+check "migration : sujets complets, mise à jour normale" "test $rc -eq 0 && grep -q 'Artefacts rafraîchis' '$TMPDIR/c.out'"
+c1=$(cksum "$P3/PROGRESS.md" "$F3")
+rc=0; sh "$REPO/scripts/init-project.sh" "$P3" --update-method >/dev/null 2>&1 || rc=$?
+c2=$(cksum "$P3/PROGRESS.md" "$F3")
+check "migration : idempotente après création, contenu du projet intact" "test $rc -eq 0 && test '$c1' = '$c2'"
+grep -v 'sujets:' "$P3/PROGRESS.md" > "$P3/PROGRESS.md.tmp" && mv "$P3/PROGRESS.md.tmp" "$P3/PROGRESS.md"
+check "migration : marqueurs absents après coup, la fin de sortie le rappelle" "sh '$REPO/scripts/init-project.sh' '$P3' --update-method | grep -q 'poser ses marqueurs'"
+
 echo ""
 echo "Bilan : $TOTAL cas, $FAIL échec(s)."
 [ "$FAIL" -eq 0 ]

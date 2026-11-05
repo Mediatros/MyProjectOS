@@ -19,6 +19,24 @@
 
 ---
 
+### DEC-0058 — La mise à jour de la méthode exige un `PROGRESS.md` par sujet
+
+- **Date** : 2026-11-05
+- **Contexte** : DEC-0053 demande un `PROGRESS.md` par dossier de sujet, mais `--update-method` laisse un projet sans ces fichiers dans cet état, et seul un avertissement du contrôle complet le signale. Mesuré le 2026-11-03 dans SYNC : un projet Life (9 sujets sur 9) et un projet Hybrid (11 sur 11).
+- **Options envisagées** :
+  - A. Garder l'avertissement seul : l'écart dure, et la compaction de DEC-0057 n'a nulle part où ranger le détail d'un sujet.
+  - B. Créer les fichiers automatiquement pendant la mise à jour : un script ne peut pas rattacher les faits aux sujets ni trancher un doute.
+  - C. Bloquer avec une option de contournement : le blocage devient facultatif.
+  - D. Bloquer sans contournement, et faire rédiger les fichiers par l'agent du projet après accord de l'utilisateur.
+- **Choix** : D.
+- **Raison** : l'agent a accès aux fichiers sacrés et peut faire le rattachement, mais l'utilisateur garde la décision et tranche chaque doute. L'arrêt avant toute écriture rend le refus sans conséquence sur le projet.
+- **Conséquences** :
+  - `init-project.sh --update-method` s'arrête avec le code 3 avant toute écriture, et `install.sh` transmet ce code et le message. `--into-existing` et les dossiers `02_*` hors `Sxx_` ne sont pas concernés.
+  - La règle vit dans le script, téléchargé à jour : une ancienne skill de projet la reçoit par le message, qui porte la consigne pour l'agent et le lien vers `docs/migration-progres-locaux.md`.
+  - Un non bloque aussi les correctifs tant qu'il dure. Conséquence connue et acceptée par l'utilisateur.
+  - La mise à jour ne touche toujours pas le contenu du projet : marqueurs, projection et compaction viennent après, par l'agent et avec accord.
+- **Liens** : DEC-0053, DEC-0057, CHG-20261105-0146, un plan de l'atelier.
+
 ### DEC-0057 — `PROGRESS.md` se remplace, il ne s'empile pas : règle, contrôles et compaction guidée
 
 - **Date** : 2026-11-03

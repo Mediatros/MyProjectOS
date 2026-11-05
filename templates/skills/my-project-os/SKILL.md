@@ -216,9 +216,18 @@ Workflow imposé, jamais raccourci :
      | sh -s -- <chemin-projet> --update-method
    ```
 
-   Les anciens artefacts sont sauvegardés dans `99_archive/methode-avant-vX.Y.Z/`.
-5. **Vérifier et tracer** : `sh scripts/check-project.sh` sans bloquant, puis entrée `CHG-` dans le `CHANGELOG.md` du projet (« migration méthode vA.B.C → vX.Y.Z »). La mise à jour change la version : un refus d'alignement consigné pour l'ancienne version ne vaut plus. Si `sh scripts/check-project.sh --socle .` rend le code 2, proposer l'alignement (section « Alignement de la paire d'instructions »), avec la même porte de sortie qu'au Mode 1. Puis `sh scripts/check-project.sh --progres .` : sur le code 2, proposer tout de suite la compaction, avec les règles de l'étape 5 du Mode 1.
+   Les anciens artefacts sont sauvegardés dans `99_archive/methode-avant-vX.Y.Z/`. **Sur le code 3**, des sujets n'ont pas de `PROGRESS.md` local et rien n'a été modifié : suivre la section « Migration vers les progrès locaux », puis reprendre ici.
+5. **Vérifier et tracer** : `sh scripts/check-project.sh` sans bloquant, puis entrée `CHG-` dans le `CHANGELOG.md` du projet (« migration méthode vA.B.C → vX.Y.Z »). Si la sortie demande de relier le `PROGRESS.md` général aux sujets, appliquer la dernière section de la procédure de migration. La mise à jour change la version : un refus d'alignement consigné pour l'ancienne version ne vaut plus. Si `sh scripts/check-project.sh --socle .` rend le code 2, proposer l'alignement (section « Alignement de la paire d'instructions »), avec la même porte de sortie qu'au Mode 1. Puis `sh scripts/check-project.sh --progres .` : sur le code 2, proposer tout de suite la compaction, avec les règles de l'étape 5 du Mode 1.
 6. **Offrir le passage du parc de skills en mode portable**, une fois la mise à jour appliquée. Si le projet porte des skills ailleurs que dans `98_configuration/skills/` (dossiers d'agent, copies par agent, skills écrites pour une seule machine), le signaler et proposer la bascule, en expliquant le bénéfice en une phrase : une skill générique posée dans le catalogue devient utilisable par **tous** les agents du projet, avec une seule source à éditer et plus aucune copie qui dérive. Renvoyer vers `templates/skills/_squelette/` et vers le tableau de bord du parc (Mode 2). Si deux agents portent des variantes de la même skill, le dire : c'est le signal de les fusionner avant qu'elles ne divergent davantage. **Offrir, ne rien migrer d'autorité**, et ne pas reproposer à chaque session si l'utilisateur décline. Signaler aussi, une fois la mise à jour appliquée : une ancienne copie physique de `my-project-os` restée hors `98_configuration/skills/` au lieu du lien symbolique attendu ; un `AGENTS.md` de projet resté sur la formulation « Skills selon l'agent » au lieu de « Skills du projet » ; et, si la version de départ du projet était antérieure à `0.29.0`, l'absence de `97_gouvernance/README.md` (la migration ne le crée qu'une fois, au franchissement de ce seuil précis, pas à chaque mise à jour ultérieure).
+
+## Migration vers les progrès locaux
+
+La mise à jour de la méthode exige un `PROGRESS.md` dans chaque dossier `02_*/Sxx_*/` (DEC-0058). Procédure complète : `docs/migration-progres-locaux.md` du dépôt méthode (`https://raw.githubusercontent.com/Mediatros/MyProjectOS/main/docs/migration-progres-locaux.md`). À lire avant d'écrire.
+
+1. **Expliquer et demander** : un suivi par sujet, une ligne par sujet dans le `PROGRESS.md` général, des reprises moins coûteuses. Oui ou non.
+2. **Sur non** : la mise à jour ne se fait pas, y compris les correctifs. Le dire et s'arrêter.
+3. **Sur oui** : sauvegarder, puis créer un fichier par sujet à partir des sources du projet, sans aucun fait inventé. Un doute se tranche par l'utilisateur, jamais par l'agent.
+4. **Rendre compte, puis demander** : « On met à jour vers la dernière version ? »
 
 ## Alignement de la paire d'instructions
 

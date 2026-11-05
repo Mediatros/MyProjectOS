@@ -113,7 +113,7 @@ La skill assistant est un artefact du manifest sous la forme `98_configuration/s
    # ou, depuis un clone local du repo méthode :
    sh <REPO>/scripts/init-project.sh <chemin-projet> --update-method
    ```
-   Les anciens artefacts sont sauvegardés dans `99_archive/methode-avant-vX.Y.Z/` avant remplacement ; l'empreinte `version_methode` et le manifest sont mis à jour.
+   Les anciens artefacts sont sauvegardés dans `99_archive/methode-avant-vX.Y.Z/` avant remplacement ; l'empreinte `version_methode` et le manifest sont mis à jour. Un projet dont un sujet n'a pas de `PROGRESS.md` local s'arrête ici avec le code 3, avant toute écriture : voir `docs/migration-progres-locaux.md` (DEC-0058).
 5. **Vérifier** : `sh scripts/check-project.sh` doit rester sans bloquant.
 6. **Consigner** : entrée `CHG-` dans le `CHANGELOG.md` du projet (« migration méthode vX.Y.Z → vX.Y.Z »).
 
@@ -139,6 +139,6 @@ La méthode est développée dans un atelier privé et publiée sur une vitrine 
    - Format conservé : `- **vX.Y.Z** — YYYY-MM-DD — texte` (c'est ce que `check-update.sh` lit).
 4. Si le choix est structurant, le consigner dans `DECISIONS.md` (`DEC-`).
 5. **Revue de la présentation publique** : relire `README.md` et les docs touchées par la version avec une seule question, « est-ce lisible et présentable tel quel par un tiers ? ». Mettre à jour ce qui ne l'est plus (fonctionnalité nouvelle absente du README, doc qui décrit un ancien comportement). Cette étape fait partie de la release, elle n'est pas optionnelle.
-6. Commiter, poser le tag `git tag vX.Y.Z`, pousser sur l'atelier (`git push && git push origin vX.Y.Z`). Identité de contribution : celle du titulaire du dépôt, sans trailer (DEC-0049). **Puis attendre le verdict de la CI** : `gh run watch --exit-status`. Un push n'est pas une publication tant que le run n'est pas vert ; un commit `docs:` peut casser le lint (CHG-20260823-0840).
+6. Commiter et pousser sur l'atelier. Identité de contribution : celle du titulaire du dépôt, sans trailer (DEC-0049). **Attendre le verdict de la CI** : `gh run watch --exit-status`. Un push n'est pas une publication tant que le run n'est pas vert ; un commit `docs:` peut casser le lint (CHG-20260823-0840). Poser le tag une fois le run vert : `git tag vX.Y.Z && git push origin vX.Y.Z`, pour ne jamais avoir à déplacer un tag déjà poussé.
 7. `sh scripts/publish-mirror.sh` : export de l'allowlist, substitutions, contrôles bloquants (termes interdits, secrets, exemples, ligne Releases présente), commit (sujet `vX.Y.Z`, corps = ligne Releases) et tag sous l'identité de `.myprojectos/publish/author.txt`, dans un clone temporaire de la vitrine. Le script s'arrête avant le push et affiche les commandes.
 8. Relire le diff, pousser la vitrine, créer la release GitHub avec le fichier de notes produit par le script (`gh release create vX.Y.Z --repo Mediatros/MyProjectOS --title "vX.Y.Z" --notes-file …`). Le README de la vitrine reçoit son numéro de version à l'export : ne pas l'éditer à la main.

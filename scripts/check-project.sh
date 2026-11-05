@@ -397,7 +397,7 @@ for _sd in "$TARGET"/02_*/S[0-9][0-9]_*/; do
     _subj_ids="$_subj_ids $_sid"
     _sp="${_sd}PROGRESS.md"
     if [ ! -f "$_sp" ]; then
-        warn "$_srel/ sans PROGRESS.md : poser le gabarit (sh scripts/sujet.sh new, ou templates/extensions/life/02_sujets/)"
+        warn "$_srel/ sans PROGRESS.md : poser le gabarit (sh scripts/sujet.sh new, ou templates/extensions/life/02_sujets/). Exigé pour mettre à jour la méthode (DEC-0058)"
         _subj_issue=1
         continue
     fi
