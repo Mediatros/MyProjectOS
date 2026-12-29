@@ -1,6 +1,7 @@
 # CORRESPONDANCES.md — <NomDuProjet>
 
 > Registre des échanges : emails, courriers, appels, réunions.
+> Inscrire uniquement les échanges établis. Un brouillon reste dans `05_correspondances/` sans enregistrement comme envoi. Ne jamais déduire le sens du seul fait qu’un événement a été signalé.
 > Chaque échange porte un identifiant stable `C-XXXX`. Les pièces sont rangées dans `05_correspondances/`.
 > Frontière : ici le registre logique des échanges ; les documents sources eux-mêmes vivent dans les dossiers, et les faits prouvés dans `PREUVES.md`.
 

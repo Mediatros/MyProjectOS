@@ -2,7 +2,7 @@
 
 **Une méthode d'organisation de projets assistée par IA, pour reprendre n'importe quel projet à froid, sans aucun historique de conversation.**
 
-> Ce dépôt est la **vitrine publique** de MyProjectOS : templates, règles, scripts, skill assistant et exemples, régénérés à chaque release. La méthode est développée dans un atelier privé (retours d'expérience, plans, projets réels). Version courante : **0.34.0**. Installable tel quel, réutilisable en tout ou partie.
+> Ce dépôt est la **vitrine publique** de MyProjectOS : templates, règles, scripts, skill assistant et exemples, régénérés à chaque release. La méthode est développée dans un atelier privé (retours d'expérience, plans, projets réels). Version courante : **0.36.0**. Installable tel quel, réutilisable en tout ou partie.
 
 Ce n'est pas un logiciel. C'est un système documentaire versionné : des fichiers Markdown, des rituels de session, des garde-fous exécutés par des hooks, et une skill qui guide l'agent. Il tient dans un dossier, se lit sur GitHub sans outil, et se met à jour comme un logiciel.
 
@@ -36,7 +36,7 @@ Les projets **Life** ajoutent : *quelle est la preuve ?* (`PREUVES.md`). Les pro
 
 - **Gouverner plusieurs agents avec un seul jeu de fichiers** : Claude Code, Codex, Hermès et OpenCode lisent les mêmes rituels (`AGENTS.md`), chacun avec son mécanisme d'installation de skills.
 - **Des règles tenues par du code, pas par des consignes** : ce qui est non négociable est un hook ou un check, avec preuve d'exécution avant d'être promu (`docs/enforcement.md`).
-- **Des décisions tracées** : 57 décisions au format contexte / options / choix / raison / conséquences, jamais réécrites : une décision remplacée reste lisible (`DECISIONS.md`).
+- **Des décisions tracées** : 60 décisions au format contexte / options / choix / raison / conséquences, jamais réécrites : une décision remplacée reste lisible (`DECISIONS.md`).
 - **Une méthode versionnée et propagée** : SemVer, `check-update.sh` dans chaque projet, mise à jour qui ne touche jamais au contenu de l'utilisateur (`docs/versioning.md`).
 - **Une boucle d'amélioration gouvernée** : une leçon monte d'un cran à la fois (correction locale → RETEX → procédure → skill → hook), par décision humaine.
 - **Le contexte comme ressource rare** : « le sommaire, pas tout le livre », lecture progressive, `PROGRESS.md` optimisé pour la reprise à froid.
@@ -61,7 +61,9 @@ curl -fsSL https://raw.githubusercontent.com/Mediatros/MyProjectOS/main/install.
   | sh -s -- ~/MonProjet --life
 ```
 
-Flags d'extension : `--life`, `--code`, `--knowledge` (combinables ; aucun = Core seul). Pour greffer sur un projet déjà peuplé sans rien écraser : `--into-existing`. Sans `curl` :
+Les options `--life`, `--code` et `--knowledge` se combinent. Sans option, un nouveau projet reçoit le socle Core. Pour compléter un dossier existant, ajoutez `--into-existing`. La greffe conserve le type du projet. Si les en-têtes divergent ou que les options changeraient ce type, elle s’arrête avant toute écriture et indique [comment reprendre](docs/INSTALL-AGENT.md#greffe).
+
+Installation sans `curl`
 
 ```sh
 git clone --depth 1 https://github.com/Mediatros/MyProjectOS.git /tmp/mpos
@@ -69,7 +71,22 @@ sh /tmp/mpos/scripts/init-project.sh ~/MonProjet --life
 rm -rf /tmp/mpos
 ```
 
-Puis ouvrir le dossier avec Claude Code et dire « Reprends le projet ». Pour voir la méthode en marche sans rien installer : `examples/` contient des projets fictifs complets, fichiers sacrés remplis.
+## Premier démarrage
+
+Ouvrez le dossier du projet avec votre assistant et dites **« Aide-moi à démarrer ce projet »**. L’entretien a lieu dans la conversation. Vous pouvez aussi demander uniquement l’installation et revenir plus tard.
+
+| Parcours | Ce que vous obtenez |
+|---|---|
+| **Démarrage rapide** | Quelques questions sur le résultat attendu, le public, le périmètre et les contraintes. Une première ébauche à relire et une action concrète |
+| **Parcours guidé complet** | Le même cadrage, puis les sources, les responsabilités, les règles de travail et un essai des outils que vous choisissez |
+
+Vous pouvez dire « Termine en rapide », « Complète ma configuration » ou « On fait une pause ». Après sauvegarde, **« Reprends ma configuration »** permet de continuer avec un autre assistant qui a accès au même dossier. Les réponses validées restent dans les fichiers du projet. Seul l’assistant MyProjectOS est installé. Vos tâches restent dans `TASKS.md`. Aucun service de suivi externe n’est proposé par défaut. Si vous demandez à relire un brouillon plus tard, l’assistant vérifie avec vous son enregistrement et vous indique où le retrouver.
+
+Une fois le cadrage terminé, dites « Reprends le projet ». Pour vérifier où vous en êtes au terminal, lancez `sh scripts/check-project.sh --accueil .` depuis le projet. Si votre assistant ne trouve pas le guide, demandez-lui de lire `98_configuration/skills/my-project-os/accueil.md`.
+
+À partir de la v0.36.0, continuez à parler naturellement à votre assistant : il vérifie le cadrage, demande votre accord, puis clôt l'accueil avec une commande dédiée. Ce contrôle n'est pas une garantie : un assistant qui ne le suit pas peut encore annoncer un succès à tort ([fonctionnement et limites](docs/enforcement.md#clore-laccueil--close-onboardingsh)).
+
+[Voir le déroulé de l’accueil](templates/skills/my-project-os/accueil.md) · [Explorer les exemples](examples/)
 
 **Vous êtes un agent ?** Le protocole complet est écrit pour vous : [docs/INSTALL-AGENT.md](docs/INSTALL-AGENT.md).
 
@@ -190,7 +207,7 @@ MyProjectOS/
 │   ├── core/          # PROJECT, PROGRESS, CHANGELOG, TASKS, DECISIONS, AGENTS, CLAUDE (socle)
 │   ├── configuration/ # gabarits des dossiers 97_gouvernance/ et 98_configuration/
 │   ├── extensions/    # life/, code/, knowledge/
-│   └── skills/        # skills distribuables : my-project-os (assistant), _squelette, blue-app, courrier-manuscrit...
+│   └── skills/        # skills distribuables : my-project-os (assistant), _squelette, courrier-manuscrit, redaction-humaine-fr
 ├── structures/        # core-tree, life-tree, code-tree, knowledge-tree
 ├── agents/            # claude-code, hermes, meta-skill
 ├── examples/          # projets fictifs complets, Life et Code

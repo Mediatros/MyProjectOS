@@ -19,6 +19,38 @@
 
 ---
 
+### DEC-0061 — La clôture de l'accueil passe par une commande locale
+
+- **Date** : 2026-12-29
+- **Contexte** : la recette 0.35.1 montre des clôtures annoncées alors que l'accueil restait ouvert, ou des fichiers mal alignés, malgré les corrections du guide.
+- **Options envisagées** : A. garder la version en signalant qu'un modèle léger n'est pas recommandé pour clore ; B. développer une commande de clôture indépendante du fournisseur.
+- **Choix** : option B, sur accord de l'utilisateur (lot 1.2).
+- **Raison** : les éléments observables (tâche, critère, livrable, repère, journal) se vérifient par script, avec le même résultat quel que soit l'assistant.
+- **Conséquences** : la comparaison du sens reste humaine et conversationnelle. L'empreinte détecte un changement, elle ne prouve aucun accord. Un assistant qui ignore la commande et le contrôle de reprise peut encore annoncer un succès erroné. Aucun hook propre à un agent n'est imposé.
+- **Liens** : CHG-20261229-2302.
+
+---
+
+### DEC-0060 — Aucun service de suivi externe distribué ni proposé par défaut
+
+- **Date** : 2026-12-29
+- **Contexte** : les essais croisés du wizard sur la v0.35.0 n'ont observé aucune proposition de Blue dans les quatre parcours. L'utilisateur a décidé de retirer les skills Blue de MyProjectOS plutôt que de renforcer la proposition.
+- **Options envisagées** : A. rappeler la proposition dans la sortie du cadrage ; B. garder Blue au catalogue, sur demande seulement ; C. retirer Blue de la distribution, sans service de remplacement.
+- **Choix** : option C, demandée par l'utilisateur.
+- **Raison** : `TASKS.md` suffit au suivi par défaut. Un service tiers ajoute un compte, des secrets et une synchronisation que la personne n'a pas demandés.
+- **Conséquences** : `templates/skills/blue-app/` et `templates/configuration/GOUVERNANCE_BLUE.md` sortent de la distribution. Remplace DEC-0028, et DEC-0027 pour ce qui concerne le gabarit distribué. Aucun tableau externe n'est proposé sans demande explicite. Une mise à jour ne supprime pas une intégration ajoutée par un projet. La règle de source unique des skills (DEC-0029, DEC-0052) reste en vigueur.
+- **Liens** : DEC-0028, DEC-0027, CHG-20261229-2132.
+
+### DEC-0059 — Un seul contexte par projet et deux parcours d’accueil avec reprise sur fichiers
+
+- **Date** — 2026-12-29
+- **Contexte** — À la création comme à l’adoption, certains utilisateurs veulent obtenir un premier résultat rapidement. D’autres souhaitent préciser dès le départ leurs contraintes et leurs outils. Une interruption ou un changement d’assistant doit permettre de poursuivre sans ressaisir les réponses.
+- **Options envisagées** — Un questionnaire interactif dans le script d’installation, un profil central commun aux projets ou un entretien mené par l’assistant à partir des fichiers du projet.
+- **Choix** — L’utilisateur a choisi un seul contexte par projet et deux parcours interchangeables, démarrage rapide et parcours guidé complet. Les modes 5 et 6 conduisent l’entretien. Les scripts restent non interactifs et aucun profil central n’est créé.
+- **Raison** — Chaque projet conserve ses références et ses choix. Un assistant peut repartir des fichiers sans historique de conversation. Le script reste utilisable dans une installation automatisée.
+- **Conséquences** — Les réponses validées vont dans leurs fichiers de référence. Une seule ligne temporaire « Accueil » dans le travail en cours de `PROGRESS.md` indique le scénario, le parcours et le point à reprendre. Elle est remplacée au fil des étapes, conservée à la mise à jour et retirée après validation du cadrage. Chaque option demande un accord distinct.
+- **Liens** — DEC-0057, CHG-20261229-1643, [guide d’accueil](templates/skills/my-project-os/accueil.md).
+
 ### DEC-0058 — La mise à jour de la méthode exige un `PROGRESS.md` par sujet
 
 - **Date** : 2026-11-05
@@ -439,6 +471,7 @@
 
 ### DEC-0028 — Blue proposé activement par la skill assistant (Mode 5 et Mode 6)
 
+- **Statut** : remplacée par DEC-0060 (2026-12-29).
 - **Date** : 2026-07-12
 - **Contexte** : DEC-0027 rend le gabarit `GOUVERNANCE_BLUE.md` disponible, mais rien ne le propose : un agent ne l'utilise que si l'utilisateur amène le sujet Blue le premier. L'utilisateur demande l'inverse : que la skill assistant pose la question elle-même en cadrage de projet (Mode 5) et en adoption de projet existant (Mode 6), avec une courte présentation de Blue, et propose d'activer immédiatement `98_configuration/GOUVERNANCE_BLUE.md` en cas de oui.
 - **Options envisagées** :

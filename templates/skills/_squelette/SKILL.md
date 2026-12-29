@@ -63,7 +63,7 @@ Produit les variables `<PREFIXE>_<CLE>` exportées. Ordre de résolution : varia
 
 ## Commandes / recettes
 
-<Table de routage ou liste des opérations, avec les commandes exactes vérifiées en réel. Consigner chaque piège découvert (même format que blue-app : symptôme → cause → contournement).>
+<Table de routage ou liste des opérations, avec les commandes exactes vérifiées en réel. Consigner chaque piège découvert (symptôme → cause → contournement).>
 
 ## Pièges connus
 

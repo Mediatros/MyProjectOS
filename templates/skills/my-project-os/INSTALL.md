@@ -5,7 +5,7 @@
 
 ## Installation par agent
 
-Posée par `init-project.sh` (création, `--into-existing`, `--update-method`) : la source est copiée dans `98_configuration/skills/my-project-os/SKILL.md`, puis un lien symbolique relatif est posé pour chaque agent à mécanisme de découverte par dossier. Aucune installation manuelle n'est nécessaire.
+Posée par `init-project.sh` (création, `--into-existing`, `--update-method`) : la source est copiée dans `98_configuration/skills/my-project-os/` avec `SKILL.md` et `accueil.md`, puis un lien symbolique relatif est posé pour chaque agent à mécanisme de découverte par dossier. Aucune installation manuelle n'est nécessaire.
 
 ### Claude Code
 
@@ -39,7 +39,10 @@ Repli prévu par le contrat d'un agent (§1 du plan de consolidation, DEC-0052) 
 
 ## Vérification post-installation
 
+Dans le dossier installé, `sh scripts/check-project.sh --accueil .` affiche le choix initial ou la reprise, sans écrire. Pour découvrir le parcours, dire « Aide-moi à démarrer ce projet ». Une mise à jour de la méthode apporte le guide sans rouvrir l’entretien.
+
 ```sh
+test -s <projet>/98_configuration/skills/my-project-os/accueil.md
 test -L <projet>/.claude/skills/my-project-os && ls -L <projet>/.claude/skills/my-project-os/SKILL.md
 test -L <projet>/.agents/skills/my-project-os && ls -L <projet>/.agents/skills/my-project-os/SKILL.md
 ```

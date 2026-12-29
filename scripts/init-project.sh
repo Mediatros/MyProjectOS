@@ -49,6 +49,49 @@ case "$TARGET" in
     *) TARGET="$(pwd)/$TARGET" ;;
 esac
 
+# Une greffe peut compléter les extensions déclarées, jamais changer le type
+# à l'insu de l'utilisateur. Lire uniquement les en-têtes avant toute écriture.
+has_frontmatter() {
+    head -n 1 "$1" | tr -d '\r' | grep -qx -- '---'
+}
+
+read_project_type() {
+    awk '
+        { sub(/\r$/, "") }
+        NR == 1 { if ($0 != "---") exit; next }
+        $0 == "---" { if (n == 1) print t; exit }
+        /^type:/ { n++; sub(/^type:[[:space:]]*/, ""); sub(/[[:space:]]+$/, ""); t = $0 }
+    ' "$1"
+}
+
+merge_type_error() {
+    echo "Greffe arrêtée avant toute écriture dans le projet. $1" >&2
+    echo "Faire confirmer le type (Core, Life, Code ou Hybrid), aligner le champ type: des en-têtes de PROJECT.md et PROGRESS.md existants, puis relancer la greffe." >&2
+    exit 1
+}
+
+DECLARED_TYPE=""
+if [ "$WANT_MERGE" -eq 1 ] && [ "$WANT_UPDATE" -eq 0 ]; then
+    for _doc in PROJECT.md PROGRESS.md; do
+        [ -f "$TARGET/$_doc" ] || continue
+        # Un ancien PROGRESS sans en-tête en reçoit un dans copy_template.
+        if [ "$_doc" = PROGRESS.md ] && ! has_frontmatter "$TARGET/$_doc"; then
+            continue
+        fi
+        _decl=$(read_project_type "$TARGET/$_doc")
+        case "$_decl" in
+            Core|Life|Code|Hybrid) ;;
+            *) merge_type_error "$_doc : type absent ou invalide (${_decl:-non renseigné})." ;;
+        esac
+        if [ -n "$DECLARED_TYPE" ] && [ "$DECLARED_TYPE" != "$_decl" ]; then
+            merge_type_error "PROJECT.md indique $DECLARED_TYPE et PROGRESS.md indique $_decl."
+        fi
+        DECLARED_TYPE=$_decl
+    done
+    case "$DECLARED_TYPE" in Life|Hybrid) WANT_LIFE=1 ;; esac
+    case "$DECLARED_TYPE" in Code|Hybrid) WANT_CODE=1 ;; esac
+fi
+
 if [ "$WANT_LIFE" -eq 1 ] && [ "$WANT_CODE" -eq 1 ]; then
     TYPE="Hybrid"
 elif [ "$WANT_LIFE" -eq 1 ]; then
@@ -59,7 +102,18 @@ else
     TYPE="Core"
 fi
 
+if [ -n "$DECLARED_TYPE" ] && [ "$TYPE" != "$DECLARED_TYPE" ]; then
+    merge_type_error "Type déclaré : $DECLARED_TYPE. Avec les extensions demandées, le type deviendrait $TYPE."
+fi
+
 NAME=$(basename -- "$TARGET")
+# Nom littéral dans le remplacement sed, y compris « R&D » et « Dossier #1 ».
+SED_NAME=$(printf '%s\n' "$NAME" | sed 's/[\\&#]/\\&/g')
+# En YAML, un dièse précédé d’une espace introduit un commentaire.
+case "$NAME" in
+    *'#'*|*': '*|[\&\*]*) HEADER_NAME="'$(printf '%s' "$SED_NAME" | sed "s/'/''/g")'" ;;
+    *) HEADER_NAME=$SED_NAME ;;
+esac
 
 if [ "$WANT_MERGE" -eq 0 ] && [ "$WANT_UPDATE" -eq 0 ] && [ -e "$TARGET" ] && [ -n "$(ls -A "$TARGET" 2>/dev/null)" ]; then
     echo "Le dossier '$TARGET' existe déjà et n'est pas vide. Arrêt par sécurité." >&2
@@ -88,13 +142,24 @@ ARTEFACTS=".claude/hooks/_lib.sh
 .claude/hooks/hook-stop-progress.sh
 .claude/hooks/hook-post-progress.sh
 98_configuration/skills/my-project-os/SKILL.md
+98_configuration/skills/my-project-os/accueil.md
 scripts/check-project.sh
 scripts/check-secrets.sh
 scripts/check-iteration.sh
 scripts/check-update.sh
+scripts/close-onboarding.sh
 scripts/sync-progress.sh
 scripts/sujet.sh
 VERSION"
+
+# Un script du projet portant le même nom, jamais posé par la méthode, reste le
+# sien : ni remplacé, ni inscrit au manifest.
+_cloture="scripts/close-onboarding.sh"
+if [ -f "$TARGET/$_cloture" ] && ! grep -q '^# close-onboarding.sh — vérifie le cadrage' "$TARGET/$_cloture" &&
+    ! grep -Fxq "$_cloture" "$TARGET/$MANIFEST_REL" 2>/dev/null; then
+    ARTEFACTS=$(printf '%s\n' "$ARTEFACTS" | grep -Fxv "$_cloture")
+    echo "  ! $_cloture : fichier local conservé, la commande de clôture de la méthode n'est pas installée."
+fi
 
 write_manifest() {
     mkdir -p "$TARGET/.myprojectos"
@@ -110,11 +175,13 @@ artefact_source() {
     # artefact_source <chemin-relatif-projet> : chemin du fichier source dans le repo méthode.
     case "$1" in
         .claude/hooks/*) printf '%s' "$REPO/scripts/hooks/${1##*/}" ;;
-        98_configuration/skills/my-project-os/SKILL.md) printf '%s' "$REPO/templates/skills/my-project-os/SKILL.md" ;;
+        98_configuration/skills/my-project-os/SKILL.md|98_configuration/skills/my-project-os/accueil.md)
+            printf '%s' "$REPO/templates/skills/my-project-os/${1##*/}" ;;
         scripts/check-project.sh) printf '%s' "$REPO/scripts/check-project.sh" ;;
         scripts/check-secrets.sh) printf '%s' "$REPO/scripts/check-secrets.sh" ;;
         scripts/check-iteration.sh) printf '%s' "$REPO/scripts/check-iteration.sh" ;;
         scripts/check-update.sh) printf '%s' "$REPO/scripts/check-update.sh" ;;
+        scripts/close-onboarding.sh) printf '%s' "$REPO/scripts/close-onboarding.sh" ;;
         scripts/sync-progress.sh) printf '%s' "$REPO/scripts/sync-progress.sh" ;;
         scripts/sujet.sh) printf '%s' "$REPO/scripts/sujet.sh" ;;
         VERSION) printf '%s' "$REPO/VERSION" ;;
@@ -133,10 +200,14 @@ POST_CMD='sh "$CLAUDE_PROJECT_DIR/.claude/hooks/hook-post-progress.sh"'
 GIT_CMD='sh "$CLAUDE_PROJECT_DIR/.claude/hooks/hook-pre-git.sh"'
 
 wire_settings() {
-    # wire_settings <git:0|1> : écrit un settings.json frais, ou fusionne les hooks
+    # wire_settings <git:0|1> [check] : écrit un settings.json frais, ou fusionne les hooks
     # manquants dans celui qui existe (python3), sans jamais écraser le reste.
     _git=$1
     _settings="$TARGET/.claude/settings.json"
+    # Vérifier la fusion avant de toucher au projet, puis relire à l’écriture.
+    if [ "${2:-}" = check ]; then
+        [ -e "$_settings" ] && command -v python3 >/dev/null 2>&1 || return 0
+    fi
     _git_line=""
     [ "$_git" -eq 1 ] && _git_line='      { "matcher": "Bash",
         "hooks": [{ "type": "command", "command": "sh \"$CLAUDE_PROJECT_DIR/.claude/hooks/hook-pre-git.sh\"" }] },
@@ -167,17 +238,17 @@ EOF
         return
     fi
     if command -v python3 >/dev/null 2>&1; then
-        python3 - "$_settings" "$PRE_CMD" "$STOP_CMD" "$POST_CMD" "$([ "$_git" -eq 1 ] && printf '%s' "$GIT_CMD")" <<'PY'
+        python3 - "$_settings" "$PRE_CMD" "$STOP_CMD" "$POST_CMD" "$([ "$_git" -eq 1 ] && printf '%s' "$GIT_CMD")" "${2:-}" <<'PY'
 import json, sys
 path, pre, stop, post = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
 git = sys.argv[5] if len(sys.argv) > 5 and sys.argv[5] else None
 try:
     with open(path) as f:
         cfg = json.load(f)
-except Exception:
-    cfg = {}
-if not isinstance(cfg, dict):
-    cfg = {}
+except (OSError, ValueError) as err:
+    sys.exit(f"Fusion impossible, {path} conservé. Vérifier le fichier JSON ({err}).")
+if not isinstance(cfg, dict) or not isinstance(cfg.get("hooks", {}), dict):
+    sys.exit(f"Fusion impossible, {path} conservé. Vérifier la structure de la configuration et des hooks.")
 hooks = cfg.setdefault("hooks", {})
 
 def ensure(event, matcher, cmd):
@@ -188,11 +259,16 @@ def ensure(event, matcher, cmd):
                 return
     arr.append({"matcher": matcher, "hooks": [{"type": "command", "command": cmd}]})
 
-ensure("PreToolUse", "Write", pre)
-ensure("PostToolUse", "Write|Edit", post)
-ensure("Stop", "", stop)
-if git:
-    ensure("PreToolUse", "Bash", git)
+try:
+    ensure("PreToolUse", "Write", pre)
+    ensure("PostToolUse", "Write|Edit", post)
+    ensure("Stop", "", stop)
+    if git:
+        ensure("PreToolUse", "Bash", git)
+except (TypeError, AttributeError):
+    sys.exit(f"Fusion impossible, {path} conservé. Vérifier les listes de hooks.")
+if sys.argv[6] == "check":
+    sys.exit(0)
 with open(path, "w") as f:
     json.dump(cfg, f, indent=2, ensure_ascii=False)
     f.write("\n")
@@ -268,15 +344,26 @@ migrate_old_skill_copy() {
     done
 }
 
+verify_assistant_sources() {
+    for _file in SKILL.md accueil.md; do
+        if [ ! -s "$REPO/templates/skills/my-project-os/$_file" ]; then
+            echo "Source de l’assistant absente ou vide : $_file. Vérifier la copie de MyProjectOS." >&2
+            exit 1
+        fi
+    done
+}
+
 install_myprojectos_skill_source() {
-    _dst="$TARGET/98_configuration/skills/my-project-os/SKILL.md"
-    if [ "$WANT_MERGE" -eq 1 ] && [ -e "$_dst" ]; then
-        echo "  = 98_configuration/skills/my-project-os/SKILL.md (déjà présente, conservée)"
-    else
-        mkdir -p "$TARGET/98_configuration/skills/my-project-os"
-        cp "$REPO/templates/skills/my-project-os/SKILL.md" "$_dst"
-        echo "  + 98_configuration/skills/my-project-os/SKILL.md (skill assistant installée, source unique du catalogue)"
-    fi
+    mkdir -p "$TARGET/98_configuration/skills/my-project-os"
+    for _file in SKILL.md accueil.md; do
+        _rel="98_configuration/skills/my-project-os/$_file"
+        if [ "$WANT_MERGE" -eq 1 ] && [ -e "$TARGET/$_rel" ]; then
+            echo "  = $_rel (déjà présent, conservé)"
+        else
+            cp "$(artefact_source "$_rel")" "$TARGET/$_rel"
+            echo "  + $_rel (skill assistant, source unique du catalogue)"
+        fi
+    done
 }
 
 create_gouvernance_readme() {
@@ -338,6 +425,10 @@ CONSIGNE POUR L'AGENT : ne crée rien à ce stade et ne contourne pas ce contrô
 EOF_PROGRES
         exit 3
     fi
+    verify_assistant_sources
+    _git_present=0
+    [ -f "$TARGET/.claude/hooks/hook-pre-git.sh" ] && _git_present=1
+    wire_settings "$_git_present" check
     OLD=""
     if [ -f "$TARGET/$MANIFEST_REL" ]; then
         OLD=$(sed -n 's/^version=//p' "$TARGET/$MANIFEST_REL" | head -n 1 | tr -d '[:space:]')
@@ -422,8 +513,6 @@ EOF_REFRESH
     # Un hook arrivé avec une version doit être câblé sur le projet existant, pas
     # seulement copié (sinon check-project le signale « présent mais non câblé »).
     echo "Câblage des hooks :"
-    _git_present=0
-    [ -f "$TARGET/.claude/hooks/hook-pre-git.sh" ] && _git_present=1
     wire_settings "$_git_present"
     sed "s#^version_methode:.*#version_methode: $OS_VERSION#" "$TARGET/PROJECT.md" > "$TARGET/PROJECT.md.tmp" \
         && mv "$TARGET/PROJECT.md.tmp" "$TARGET/PROJECT.md"
@@ -448,10 +537,12 @@ fi
 subst() {
     # subst <fichier> : remplace placeholders et frontmatter.
     _f=$1
-    if [ "$TYPE" = "Core" ]; then _type_label="Core"; else _type_label="$TYPE"; fi
     sed \
-        -e "s#<NomDuProjet>#$NAME#g" \
-        -e "s#^type: Life | Code | Hybrid\$#type: $_type_label#" \
+        -e "s#^projet: <NomDuProjet>\$#projet: $HEADER_NAME#" \
+        -e "s#<NomDuProjet>#$SED_NAME#g" \
+        -e "s#^type: Life | Code | Hybrid\$#type: $TYPE#" \
+        -e "s#^type: Core | Life | Code | Hybrid\$#type: $TYPE#" \
+        -e "s#^- \\*\\*Type\\*\\* : <Life | Code | Hybrid>\$#- **Type** : $TYPE#" \
         -e "s#^statut: actif | en pause | clôturé\$#statut: actif#" \
         -e "s#^derniere_maj: YYYY-MM-DD\$#derniere_maj: $TODAY#" \
         -e "s#^cree_le: YYYY-MM-DD\$#cree_le: $TODAY#" \
@@ -481,7 +572,7 @@ copy_template() {
     _dst=$2
     _base=$(basename -- "$_dst")
     if [ "$WANT_MERGE" -eq 1 ] && [ -e "$_dst" ]; then
-        if [ "$_base" = "PROGRESS.md" ] && ! head -n 1 "$_dst" | grep -q '^---$'; then
+        if [ "$_base" = "PROGRESS.md" ] && ! has_frontmatter "$_dst"; then
             migrate_progress_frontmatter "$_src" "$_dst"
             echo "  ~ $_base (frontmatter ajouté, contenu conservé)"
         elif [ "$_base" = "CLAUDE.md" ] && ! claude_md_conforme "$_dst"; then
@@ -547,6 +638,14 @@ copy_tree() {
 }
 
 # --- Création ----------------------------------------------------------------
+verify_assistant_sources
+# Une réparation ou une greffe sur un projet déjà suivi ne relance pas l'accueil.
+ACCUEIL=""
+if [ ! -e "$TARGET/PROJECT.md" ] && [ ! -e "$TARGET/PROGRESS.md" ]; then
+    ACCUEIL="création"
+    [ "$WANT_MERGE" -eq 0 ] || ACCUEIL="adoption"
+fi
+wire_settings "$WANT_CODE" check
 mkdir -p "$TARGET"
 if [ "$WANT_MERGE" -eq 1 ]; then
     echo "Greffe MyProjectOS (type : $TYPE) sur le projet existant $TARGET"
@@ -558,6 +657,15 @@ echo "Fichiers sacrés Core :"
 for f in PROJECT PROGRESS CHANGELOG TASKS DECISIONS; do
     copy_template "$REPO/templates/core/$f.md" "$TARGET/$f.md"
 done
+
+if [ -n "$ACCUEIL" ]; then
+    # Conserver les gabarits inertes et ne toucher qu’au progrès racine neuf.
+    sed -e "s/^-[[:space:]]*<ce qui est activement en train d'être fait>\$/- **Accueil** — $ACCUEIL | à choisir/" \
+        -e 's/^prochaine_action: .*/prochaine_action: Choisir le parcours de démarrage./' \
+        -e 's/^prochaine_echeance: .*/prochaine_echeance:/' \
+        "$TARGET/PROGRESS.md" > "$TARGET/PROGRESS.md.tmp"
+    mv "$TARGET/PROGRESS.md.tmp" "$TARGET/PROGRESS.md"
+fi
 
 echo "Instructions agent :"
 copy_template "$REPO/templates/core/AGENTS.md" "$TARGET/AGENTS.md"
@@ -586,7 +694,7 @@ fi
 
 # Zone d'entrée. Les autres dossiers numérotés sont créés à la demande.
 mkdir -p "$TARGET/00_inbox"
-: > "$TARGET/00_inbox/.gitkeep"
+[ -e "$TARGET/00_inbox/.gitkeep" ] || : > "$TARGET/00_inbox/.gitkeep"
 echo "  + 00_inbox/ (les autres dossiers numérotés se créent à la demande)"
 
 # --- Auto-vérification, sans dépendre du repo MyProjectOS --------------------
@@ -595,7 +703,7 @@ echo "  + 00_inbox/ (les autres dossiers numérotés se créent à la demande)"
 # (install.sh en mode jetable). VERSION est une empreinte figée à la création ;
 # check-update.sh compare cette empreinte à la dernière version publiée.
 mkdir -p "$TARGET/scripts"
-for _s in check-project.sh check-update.sh check-secrets.sh check-iteration.sh sync-progress.sh sujet.sh; do
+for _s in check-project.sh check-update.sh check-secrets.sh check-iteration.sh sync-progress.sh sujet.sh close-onboarding.sh; do
     if [ "$WANT_MERGE" -eq 1 ] && [ -e "$TARGET/scripts/$_s" ]; then
         echo "  = scripts/$_s (déjà présent, conservé ; --update-method pour rafraîchir)"
     else
@@ -664,8 +772,13 @@ if [ "$WANT_MERGE" -eq 1 ]; then
 fi
 
 echo ""
-echo "Fait. Prochaine étape : renseigner PROJECT.md (pourquoi, périmètre, objectifs, critères de réussite)."
-
 if [ "$HOOKS_MERGE_PENDING" -eq 1 ]; then
     exit 1
+fi
+
+if [ -n "$ACCUEIL" ]; then
+    echo "MyProjectOS installé. Les fichiers du projet sont prêts pour le cadrage."
+    echo "Ouvre ce dossier avec ton assistant et dis « Aide-moi à démarrer ce projet »."
+else
+    echo "Greffe terminée. Vérifier le projet avec sh scripts/check-project.sh . depuis sa racine."
 fi

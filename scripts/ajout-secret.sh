@@ -57,7 +57,7 @@ fi
 # Question 1 : le nom (normalisé, validé, re-demandé tant qu'invalide).
 name=""
 while [ -z "$name" ]; do
-    printf 'Nom du secret (ex. BLUE_TOKEN_ID) : '
+    printf 'Nom du secret (ex. SERVICE_TOKEN_ID) : '
     IFS= read -r saisie
     propre=$(printf '%s' "$saisie" | tr 'a-z-' 'A-Z_' | tr -d ' ')
     case "$propre" in

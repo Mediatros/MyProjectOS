@@ -18,7 +18,7 @@ Trois questions en découlent, et ce document répond aux trois.
 
 ## 1. Une source canonique par projet
 
-La source de vérité d'une skill de projet est `98_configuration/skills/<outil>/`. C'est le seul endroit qu'on édite. Cette règle vaut pour toute skill du projet sans distinction : la skill assistant `my-project-os` n'est pas une exception, elle suit exactement le même canon qu'une skill technique comme `blue-app`, source unique comprise.
+La source de vérité d'une skill de projet est `98_configuration/skills/<outil>/`. C'est le seul endroit qu'on édite. Cette règle vaut pour toute skill du projet sans distinction : la skill assistant `my-project-os` n'est pas une exception, elle suit exactement le même canon qu'une skill technique comme `courrier-manuscrit`, source unique comprise.
 
 ```
 98_configuration/skills/

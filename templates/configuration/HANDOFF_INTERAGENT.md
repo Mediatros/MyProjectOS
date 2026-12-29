@@ -4,7 +4,7 @@
 > Append-only : une entrée par demande, jamais de suppression. Le destinataire répond en éditant l'entrée existante, jamais par une nouvelle entrée.
 > Limite assumée : aucune notification push. Un agent ne voit une demande que lorsqu'une session s'ouvre sur ce projet et qu'il lit ce fichier — à vérifier en début de session, comme `ECHEANCES.md`.
 > Range ce fichier dans `98_configuration/`. Voir `docs/NAMING-CONVENTIONS.md` (noms d'agents canoniques : `CLAUDECODE`, `HERMES`, `CODEX`).
-> **État de l'équipage** (qui a installé quelle skill, avec quel backend de secrets) ne vit pas ici : il vit dans le tableau d'équipement de la gouvernance concernée (ex. section « Accès technique » de `GOUVERNANCE_BLUE.md`). Ce fichier ne porte que les *demandes* — une information, un seul endroit.
+> **État de l'équipage** (qui a installé quelle skill, avec quel backend de secrets) ne vit pas ici : il vit dans le tableau d'équipement de la gouvernance concernée (ex. section « Accès technique » de `GOUVERNANCE_<OUTIL>.md`). Ce fichier ne porte que les *demandes* — une information, un seul endroit.
 
 ## Format d'une entrée
 
@@ -31,7 +31,7 @@
 
 ## Modèle d'entrée « Équiper un agent »
 
-À utiliser quand une skill technique portable (ex. `blue-app`) est posée dans `98_configuration/skills/<skill>/` et qu'un autre agent doit l'installer chez lui.
+À utiliser quand une skill technique portable est posée dans `98_configuration/skills/<skill>/` et qu'un autre agent doit l'installer chez lui.
 
 ```
 ### YYYY-MM-DD-HHMM — Équiper <AGENT-B> avec la skill <nom-skill>

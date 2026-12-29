@@ -1,6 +1,6 @@
 # Installation de la skill `courrier-manuscrit`
 
-> Source canonique dans un projet : `98_configuration/skills/courrier-manuscrit/`. Skill utilitaire sans compte ni secret : l'installation se résume aux prérequis, au choix de la police et à la copie chez l'agent.
+> La source unique du projet est `98_configuration/skills/courrier-manuscrit/`. Après accord, y déposer une seule fois le dossier complet de `templates/skills/courrier-manuscrit/` depuis la méthode. Si une version locale existe, la comparer avant toute modification. Aucun compte ni secret requis.
 
 ## Prérequis
 
@@ -17,44 +17,51 @@ La police n'est pas fournie avec la skill (les polices manuscrites sont souvent 
 1. **Vérifier l'existant** : l'utilisateur a-t-il déjà une police manuscrite qu'il aime ? (Mac : `ls ~/Library/Fonts` ; Linux : `fc-list | grep -ii hand`)
 2. **Sinon, guider le choix** : proposer les liens — Google Fonts, catégorie « Handwriting » (licences libres, ex. Caveat, Homemade Apple) : `https://fonts.google.com/?category=Handwriting` ; ou dafont catégorie « Script > École » : `https://www.dafont.com/fr/` (vérifier la licence de chaque police avant usage).
 3. **Installer le fichier `.ttf`/`.otf`** : Mac : double-clic ou copie dans `~/Library/Fonts/` ; Linux : copie dans `~/.local/share/fonts/` puis `fc-cache -f`.
-4. **Renseigner la skill** : remplacer dans `template.html` (les deux occurrences dans le `@font-face` et les `font-family`) et dans la section « Police » du `SKILL.md` :
-   - `<NOM_POLICE>` : le nom de famille interne de la police (visible dans l'aperçu de la police, ex. « Caveat ») ;
-   - `<CHEMIN_POLICE>` / `<CHEMIN_POLICE_ENCODE_URL>` : le chemin absolu du fichier, encodé URL dans `template.html` (espaces = `%20`).
-5. **Répercuter dans le canon** : si la skill est installée depuis `98_configuration/skills/courrier-manuscrit/`, faire la modification dans cette source canonique d'abord, puis la recopier chez l'agent.
+4. **Choisir la famille** avec l’utilisateur. Conserver son nom interne dans `98_configuration/reglages/courrier-manuscrit.md` sous la forme `Police : Nom choisi`. Réutiliser la valeur existante si elle convient. Le chemin du fichier se résout sur chaque machine au moment du rendu. Garder `SKILL.md` et `template.html` intacts.
 
 ## Installation par agent
 
-### Claude Code
+Avant de poser les liens, vérifier si `~/.claude/skills/courrier-manuscrit/` existe. Cette installation personnelle peut masquer celle du projet. En cas de conflit, montrer les deux sources et demander laquelle conserver avant toute modification de la copie personnelle.
+
+Depuis la racine du projet, exécuter le bloc pour les agents choisis. Claude Code lit `.claude/skills/`, Codex lit `.agents/skills/`. Retirer de la ligne `set --` tout agent non concerné. OpenCode découvre les liens existants.
 
 ```sh
-mkdir -p <projet>/.claude/skills
-cp -r <projet>/98_configuration/skills/courrier-manuscrit <projet>/.claude/skills/courrier-manuscrit
+(
+    outil=courrier-manuscrit
+    source_projet="98_configuration/skills/$outil"
+    set -- .claude/skills .agents/skills
+    if [ ! -f "$source_projet/SKILL.md" ]; then
+        echo "Source manquante dans $source_projet" >&2
+        exit 1
+    fi
+    for dossier do
+        lien="$dossier/$outil"
+        if [ -L "$lien" ] && [ "$(readlink "$lien")" = "../../$source_projet" ]; then
+            continue
+        elif [ -e "$lien" ] || [ -L "$lien" ]; then
+            echo "Conflit à examiner, chemin conservé : $lien" >&2
+            exit 1
+        fi
+    done
+    for dossier do
+        [ ! -L "$dossier/$outil" ] || continue
+        mkdir -p "$dossier" && ln -s "../../$source_projet" "$dossier/$outil" || exit 1
+    done
+)
 ```
 
-Installation globale possible (`~/.claude/skills/courrier-manuscrit/`) si la skill doit servir hors du projet.
+**Hermès** découvre tout le catalogue par `skills.external_dirs` dans le profil concerné. Vérifier si le chemin absolu de `98_configuration/skills/` est déjà déclaré. Pour l’ajouter, préserver les autres dossiers et faire valider la modification du profil. Vérifier la commande proposée dans ce profil. Voir `docs/skills-portables.md` du dépôt méthode. Un agent sans découverte native peut lire directement `98_configuration/skills/courrier-manuscrit/SKILL.md`.
 
-### Codex
-
-```sh
-mkdir -p <projet>/.codex/skills
-cp -r <projet>/98_configuration/skills/courrier-manuscrit <projet>/.codex/skills/courrier-manuscrit
-```
-
-### Hermès
-
-```sh
-cp -r <projet>/98_configuration/skills/courrier-manuscrit ~/.hermes/skills/courrier-manuscrit
-```
-
-Vérification de découverte : `hermes skills list`. Note : la génération PDF exige WeasyPrint et la police sur la machine d'Hermès (VPS) ; sans eux, la skill reste utilisable pour l'étape 1 (brouillon Markdown) seulement.
+Lancer `sh scripts/check-project.sh .`, vérifier les liens et consigner les agents réellement équipés dans `98_configuration/skills/README.md`.
 
 ## Vérification post-installation (smoke test)
 
-Générer un PDF d'essai d'une ligne et contrôler le rendu :
+Sur chaque machine, vérifier le nom choisi et le chemin local. Si WeasyPrint ou la police manque, limiter l’usage au brouillon Markdown. Pour le test, remplacer les deux balises dans la commande temporaire par le nom et le chemin absolu encodé en URL (espaces en `%20`).
 
 ```sh
-printf '<!DOCTYPE html><html><head><meta charset="utf-8"><style>@font-face{font-family:"<NOM_POLICE>";src:url("file://<CHEMIN_POLICE_ENCODE_URL>");}body{font-family:"<NOM_POLICE>";color:#1e2a78;}</style></head><body><p>Essai de police manuscrite.</p></body></html>' > /tmp/essai-manuscrit.html
-weasyprint /tmp/essai-manuscrit.html /tmp/essai-manuscrit.pdf
+essai=$(mktemp -d)
+printf '<!DOCTYPE html><html><head><meta charset="utf-8"><style>@font-face{font-family:"<NOM_POLICE>";src:url("file://<CHEMIN_POLICE_ENCODE_URL>");}body{font-family:"<NOM_POLICE>";color:#1e2a78;}</style></head><body><p>Essai de police manuscrite.</p></body></html>' > "$essai/courrier.html"
+weasyprint "$essai/courrier.html" "$essai/courrier.pdf"
 ```
 
 Ouvrir ou convertir le PDF en image et vérifier que la police manuscrite est bien appliquée (un rendu en police standard = chemin ou nom de police incorrect). Supprimer les fichiers d'essai ensuite. Une fois vérifié, renseigner sa ligne au tableau d'équipement du projet si une gouvernance existe (sinon, noter l'installation dans le `CHANGELOG.md` du projet).

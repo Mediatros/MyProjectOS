@@ -54,8 +54,6 @@ Hermès supporte **MCP** et le standard ouvert **agentskills.io** (dossier + `SK
 
 Tant que ce n'est pas fait, le contrat minimal d'Hermès est : **respecter la gouvernance Markdown**. La reprise à froid garantit qu'il peut le faire sans la skill `my-project-os` elle-même ; celle-ci lui est désormais offerte correctement une fois déclarée (T-PLAN-14 lot 4, voir « Ses frontières » ci-dessus), reste non observée en exécution complète pour la raison notée ci-dessus.
 
-**Premier cas concret réalisé** (brique Blue, 2026-07-12) : une skill *technique* (pas la skill assistant de méthode) portée dans `templates/skills/blue-app/` est installée à l'identique chez Hermès, Claude Code et Codex, preuve que le standard agentskills.io permet bien de partager une capacité entre les trois agents.
-
 ## Comment Hermès reçoit les skills d'un projet
 
 La voie canonique est la **déclaration**, pas la copie (DEC-0040). Le catalogue du projet est désigné en une ligne dans la configuration du profil :

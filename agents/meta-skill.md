@@ -34,12 +34,10 @@ Déclencheur : « On s'arrête », fin de session, changement de sujet, tâche d
 Action : mettre à jour tous les fichiers Core concernés (PROGRESS + son en-tête, CHANGELOG, DECISIONS, TASKS), puis produire le résumé : **fait / reste / décisions / risques / prochaine action**. Suggérer `/clear`. Garantir que la reprise à froid sera possible.
 
 ### 5. Cadrage (et initialisation)
-Déclencheur : dossier vide, « je démarre un projet », `PROJECT.md` resté en gabarit.
-Action : interview guidée, une question à la fois (pourquoi, périmètre inclus/exclu, critères de réussite, risques, type et extensions), pose de la structure, `PROJECT.md` pré-rempli soumis à relecture. Volet Code : `CONSTITUTION` → `STACK_VALIDATION` (gate sourcé) → `SPECS` + clarify → découpage de `TASKS.md` en itérations.
+Déclencheurs — dossier vide, premier accueil, demande explicite de démarrage ou de configuration. Le [guide d’accueil](../templates/skills/my-project-os/accueil.md) porte les deux parcours, leurs destinations et les critères de fin. Une ligne temporaire dans « Travail en cours » de `PROGRESS.md` assure la reprise par un autre agent. Les validations Code restent les mêmes dans les deux parcours.
 
 ### 6. Adoption
-Déclencheur : dossier peuplé sans `PROJECT.md`, « mets ce projet sous méthode ».
-Action : protocole `docs/INSTALL-AGENT.md` méthode 2 — inventaire en lecture seule, classification, proposition de mapping, **validation humaine avant tout déplacement**, greffe `--into-existing`, remplissage assisté des fichiers sacrés, rapport `CHG-`.
+Pour un dossier peuplé avant installation, appliquer la [méthode 2](../docs/INSTALL-AGENT.md) avec inventaire en lecture seule, greffe approuvée et validation séparée des déplacements. Poursuivre le même accueil en partant des faits déjà connus et consigner un seul rapport dans `CHANGELOG.md`.
 
 ### 7. Mise à jour de la méthode
 Déclencheur : « y a-t-il une mise à jour ? », avertissement de version du check.

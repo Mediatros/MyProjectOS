@@ -1,6 +1,6 @@
 # GOUVERNANCE_<OUTIL>.md — <NomDuProjet>
 
-> Source unique de vérité des règles de fond pour l'intégration de <Outil> (ex. Blue, Notion, Linear), partagée entre tous les agents qui y touchent.
+> Source unique de vérité des règles de fond pour l'intégration de <Outil> (ex. agenda ou messagerie), partagée entre tous les agents qui y touchent.
 > Chaque agent/skill technique qui opère sur <Outil> lit ce fichier avant toute opération, plutôt que de dupliquer les règles chacun de son côté.
 > Range ce fichier dans `98_configuration/`. Voir `docs/NAMING-CONVENTIONS.md`.
 

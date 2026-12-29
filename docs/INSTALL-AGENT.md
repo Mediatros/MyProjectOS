@@ -9,15 +9,28 @@ Regarde le dossier cible :
 | Constat | Scénario |
 |---|---|
 | Dossier inexistant ou vide | **Méthode 1 — création** |
-| Dossier peuplé, sans `PROJECT.md` | **Méthode 2 — adoption** |
-| `PROJECT.md` présent avec `version_methode` | Pas une installation : mise à jour éventuelle (`sh scripts/check-update.sh`, puis `docs/versioning.md`) |
-| `PROJECT.md` présent sans `version_methode` | Migration d'un projet né avant le versionnement (`docs/versioning.md`, runbook dédié) |
+| Un seul de `PROJECT.md` et `PROGRESS.md` | Diagnostic en lecture seule. Expliquer ce qui manque et proposer une réparation ciblée sur accord |
+| Dossier peuplé, sans ces deux fichiers | **Méthode 2 — adoption** |
+| Paire présente avec `version_methode` dans `PROJECT.md` | Reprise du projet ou de son accueil. Pour une mise à jour demandée, voir `docs/versioning.md` |
+| Paire présente sans `version_methode` dans `PROJECT.md` | Migration d'un projet né avant le versionnement (`docs/versioning.md`, runbook dédié) |
 
-Si le type de projet (Core / Life / Code / Hybrid, avec ou sans Knowledge) n'a pas été précisé, pose la question à l'humain avant d'installer. Ne le déduis pas seul.
+## Commencer avec la personne
+
+Pour une création ou une adoption accompagnée, lire [le guide d’accueil](../templates/skills/my-project-os/accueil.md) et proposer **Démarrage rapide** ou **Parcours guidé complet**. Attendre la réponse puis demander « Qu’aimerais-tu avoir en main à la fin de cette première séance ? ». Si le parcours ou le résultat est déjà connu, ne pas le redemander. Sur « uniquement installer », se limiter à la structure et à la vérification.
+
+Confirmer le dossier et le type avant d’installer. Utiliser des mots concrets avec un débutant. Core convient au suivi simple, Life aux échanges et échéances, Code au développement logiciel et Hybrid aux deux derniers usages réunis. Ajouter Knowledge si la documentation devient dense. En adoption, vérifier les traces existantes avant de demander ce qui manque. Ne rien écrire avant accord.
+
+Le suivi courant repose sur `TASKS.md`. Aucun service tiers à proposer par défaut. Lors de la validation, vérifier que le livrable à reprendre est accessible et terminer par le bilan du guide (installation, cadrage, outils, prochaine action).
+
+À partir de la v0.36.0, la clôture passe par `close-onboarding.sh`, sans changer la conversation avec la personne : lancer `sh scripts/close-onboarding.sh --check .`, relire, demander l'accord explicite, puis seulement lancer la commande `--apply --attendu <empreinte> .` affichée. N'annoncer la fin que sur `CLOTURE` ou `DEJA_CLOTURE` et restituer le bilan affiché. Si la commande est absente, le dire, proposer la mise à jour de la méthode et laisser l'accueil ouvert. États, reprise après interruption et limites : [enforcement](enforcement.md#clore-laccueil--close-onboardingsh).
+
+Après la pose, garder le choix et les réponses validées. Passer au guide livré dans `98_configuration/skills/my-project-os/accueil.md`, même si l’agent ne découvre pas les skills automatiquement. Le choix reste ouvert si la personne a seulement demandé l’installation.
+
+Pour un projet déjà équipé, consulter la ligne **Accueil** de « Travail en cours » dans `PROGRESS.md`. Depuis la v0.35.0, `sh scripts/check-project.sh --accueil .` indique en lecture seule si le choix reste à faire, si une question attend ou si le projet suit la reprise normale. Exécuter depuis la racine du projet. Une mise à jour ne démarre aucun entretien.
 
 ## Ce que tu reçois
 
-Quelle que soit la méthode, `install.sh` pose la skill assistant `my-project-os` en source unique dans `98_configuration/skills/my-project-os/SKILL.md`, au même titre que toute autre skill du catalogue du projet. Il pose aussi deux liens symboliques relatifs, hors manifest, recréés idempotemment à chaque exécution :
+Quelle que soit la méthode, `install.sh` pose la skill assistant `my-project-os` en source unique dans `98_configuration/skills/my-project-os/` (`SKILL.md` et son guide `accueil.md`), au même titre que toute autre skill du catalogue du projet. Il pose aussi deux liens symboliques relatifs, hors manifest, recréés idempotemment à chaque exécution :
 
 - `.claude/skills/my-project-os -> ../../98_configuration/skills/my-project-os` (Claude Code) ;
 - `.agents/skills/my-project-os -> ../../98_configuration/skills/my-project-os` (Codex).
@@ -41,7 +54,7 @@ Détail complet du dispositif : `docs/skills-portables.md`.
    ```
 
 2. Vérifier : `sh <chemin-projet>/scripts/check-project.sh <chemin-projet>` doit sortir sans bloquant.
-3. Enchaîner sur le **cadrage** : `PROJECT.md` ne doit pas rester en gabarit. Conduis l'interview de cadrage (mode « cadrage » de la skill `my-project-os` : pourquoi, périmètre, objectifs, critères de réussite, risques), pré-remplis le fichier et soumets-le à relecture humaine.
+3. Poursuivre le **mode 5** avec le guide d’accueil installé. Conserver le type et les réponses déjà donnés. En cas de pause, maintenir une seule ligne de reprise. Après relecture, présenter le résultat, les points à confirmer et la prochaine action.
 
 ## Méthode 2 — Adoption (dossier peuplé, désordonné ou non)
 
@@ -58,8 +71,23 @@ Séquence stricte. La réorganisation d'une arborescence est une **action sensib
    ```
 
    Puis applique uniquement les déplacements et renommages validés au point 3.
-5. **Remplissage assisté.** Pré-remplis `PROJECT.md` et `PROGRESS.md` à partir des traces trouvées (README, commits, structure, documents datés). Marque clairement ce qui est déduit (« à confirmer ») et soumets les deux fichiers à relecture humaine. Un fichier sacré resté en gabarit est un échec d'adoption.
-6. **Rapport de migration.** Consigne dans le `CHANGELOG.md` du projet (entrée `CHG-`) ce qui a été créé, déplacé et renommé. Termine par `sh scripts/check-project.sh` : zéro bloquant attendu.
+5. **Remplissage assisté.** Poursuis le mode 6 avec le même guide d’accueil et les seules questions restées ouvertes. Pré-remplis `PROJECT.md` et `PROGRESS.md` à partir des traces trouvées (README, commits, structure, documents datés). Marque clairement ce qui est déduit (« à confirmer ») et soumets les deux fichiers à relecture humaine. Un fichier de cadrage encore vierge signifie que le cadrage reste à faire.
+6. **Rapport de migration.** Une seule fois, à la sortie du parcours ou avant une pause, consigne dans le `CHANGELOG.md` du projet (entrée `CHG-`) ce qui a été créé, conservé, déplacé et renommé. Distingue les faits vérifiés des opérations inconnues. Termine par `sh scripts/check-project.sh` : zéro bloquant attendu.
+
+<a id="greffe"></a>
+
+## Compléter une installation ou résoudre un conflit de type
+
+`--into-existing` reprend le type déclaré dans les en-têtes existants. Un projet Code conserve son volet Code si on ajoute seulement `--knowledge`. Un ancien `PROGRESS.md` sans en-tête reçoit celui du type retenu et conserve son texte.
+
+Si la greffe s’arrête pour un conflit de type (code 1), aucun fichier du projet n’a changé. Ne déplace encore aucun document.
+
+1. Montre les valeurs de `type:` dans les en-têtes initiaux de `PROJECT.md` et `PROGRESS.md`, les extensions présentes et celles demandées. Une liste comme `Core | Life | Code | Hybrid` est une ancienne valeur de gabarit. La seule présence de fichiers ne prouve pas l’intention du porteur.
+2. Fais confirmer le type final. Pour ajouter Life à Core, proposer Life. Pour ajouter Code à Life ou Life à Code, proposer Hybrid. Knowledge est indépendant du type.
+3. Sur accord, corrige uniquement les champs concernés dans les fichiers existants, puis vérifie la rubrique « Type et extensions » de `PROJECT.md`. Préserve les autres textes. Relance la greffe avec les options validées, puis le contrôle complet. Sur refus, conserve le projet intact.
+4. Si le message signale plutôt une fusion impossible des hooks, vérifie la structure de `.claude/settings.json`. Fais valider toute correction de cette configuration avant de réessayer.
+
+`--update-method` ne change pas le type. Sur un ancien projet, le nouveau contrôle signale les incohérences sans réécrire les en-têtes.
 
 ## Après l'installation, dans tous les cas
 

@@ -1,6 +1,7 @@
 #!/bin/sh
 # check-project.sh — vérifie la cohérence d'un projet MyProjectOS.
 # Usage : check-project.sh [chemin-projet]   (défaut : dossier courant)
+#         check-project.sh --accueil [chemin]      premier accueil ou reprise, en lecture seule
 #         check-project.sh --socle [chemin]        contrôle rapide de la seule paire
 #                                                  AGENTS.md + CLAUDE.md (rituel de reprise)
 #         check-project.sh --socle-refus [chemin]  consigne le refus de l'alignement
@@ -21,6 +22,7 @@ set -u
 MODE=complet
 REFUS_CLE=""
 case "${1:-}" in
+    --accueil) MODE=accueil; shift ;;
     --socle) MODE=socle; shift ;;
     --socle-refus) MODE=refus; REFUS_CLE=alignement-socle-agent; shift ;;
     --progres) MODE=progres; shift ;;
@@ -55,13 +57,14 @@ norm_dirname() {
 # scripts/sync-progress.sh (dupliquée : script autonome).
 fm_val() {
     awk -v k="$2" '
+        { sub(/\r$/, "") }
         NR == 1 { if ($0 != "---") exit; next }
-        $0 == "---" { exit }
+        $0 == "---" { if (n == 1) print v; exit }
         index($0, k ":") == 1 {
             v = substr($0, length(k) + 2)
             sub(/^[[:space:]]+/, "", v); sub(/[[:space:]]+$/, "", v)
             if (v ~ /^<.*>$/) v = ""
-            print v; exit
+            n++
         }' "$1"
 }
 
@@ -99,12 +102,150 @@ if [ ! -f "$TARGET/PROJECT.md" ]; then
     exit 1
 fi
 
+# Seule la ligne réservée sous « Travail en cours » fait foi. Aucune
+# déduction depuis des exemples, des outils absents ou le numéro de version.
+ACCUEIL_DOC="$TARGET/98_configuration/skills/my-project-os/accueil.md"
+accueil_etat() {
+    _guide=0
+    if [ -f "$ACCUEIL_DOC" ] || grep -Fqx '98_configuration/skills/my-project-os/accueil.md' "$TARGET/.myprojectos/manifest" 2>/dev/null; then
+        _guide=1
+    fi
+    awk -v guide="$_guide" -v bilan="${1:-etat}" '
+        BEGIN {
+            # Reconnaître le gabarit avant de signaler des rubriques perdues.
+            # Un ancien plan personnalisé ne reçoit pas neuf titres imposés.
+            nbTitres = split("Objectif du projet|Contexte utile|État actuel|Décisions actées|Travail en cours|Problèmes ouverts / points de vigilance|Prochaines étapes|Références utiles|Contraintes importantes / À ne pas faire", titres, /[|]/)
+        }
+        { sub(/[[:space:]]+$/, "") }
+        /^ *(```|~~~)/ {
+            delimiter = substr($1, 1, 3)
+            if (!exemple) exemple = delimiter
+            else if (exemple == delimiter) exemple = ""
+            next
+        }
+        exemple { next }
+        /^<!-- sujets:debut/ { projection = 1 }
+        /^## / {
+            vus[substr($0,4)]++
+            actif = ($0 == "## Travail en cours")
+            next
+        }
+        /^- \*\*Accueil\*\* —/ { repere = 1 }
+        actif && /^- \*\*Accueil\*\* —/ {
+            n++
+            sub(/^- \*\*Accueil\*\* — /, "")
+            nb = split($0, champ, /[ ]*\|[ ]*/)
+            if (champ[1] !~ /^(création|adoption)$/) next
+            if (nb == 2 && champ[2] == "à choisir") etat = "choix"
+            if (nb == 3 && champ[2] ~ /^(rapide|guidé)$/ && champ[3] ~ /[^[:space:]]/)
+                etat = "reprise"
+            ligne = $0
+        }
+        END {
+            for (i=1; i<=nbTitres; i++) {
+                if (vus[titres[i]]) reconnus++
+                else manque = manque (manque ? ", " : "") titres[i]
+            }
+            standard = guide && projection && reconnus >= 5
+            rubriques = vus["Travail en cours"]
+            if (rubriques > 1 || (!rubriques && (standard || repere)))
+                print "structure"
+            else if (n && (n != 1 || !etat)) print "conflit"
+            else if (standard && bilan == "complet" && manque) print "manque " manque
+            else if (!n) print "normal"
+            else print etat " " ligne
+        }' "$TARGET/PROGRESS.md"
+}
+
+# En adoption, les documents déjà présents sont des sources : les nommer pour que
+# l'assistant les lise au lieu de repartir de zéro. Fichiers de la méthode exclus.
+documents_existants() {
+    _docs=$(cd "$TARGET" && find . \( -name '.?*' -o -name node_modules -o -name vendor -o -path ./98_configuration \
+        -o -path ./97_gouvernance -o -path ./99_archive -o -path ./docs/plan/templates \) -prune -o -type f \
+        \( -iname '*.md' -o -iname '*.txt' -o -iname '*.pdf' -o -iname '*.docx' -o -iname '*.odt' -o -iname '*.eml' \) -print 2>/dev/null |
+        sed 's#^\./##' |
+        grep -Ev '^(PROJECT|PROGRESS|CHANGELOG|TASKS|DECISIONS|AGENTS|CLAUDE|PREUVES|ECHEANCES|CORRESPONDANCES|SUJETS|CONSTITUTION|STACK_VALIDATION|ARCHITECTURE|SPECS|TEST_PLAN|IMPACT_ANALYSIS|RELEASE)\.md$|^docs/(INDEX|kb_governance)\.md$' |
+        LC_ALL=C sort)
+    [ -n "$_docs" ] || return 0
+    echo
+    echo "Pour l'assistant — documents déjà présents, à lire avant la prochaine question (dire ce qu'on y a trouvé) :"
+    printf '%s\n' "$_docs" | head -n 20 | sed 's/^/- /'
+    _n=$(printf '%s\n' "$_docs" | wc -l | tr -d ' ')
+    [ "$_n" -le 20 ] || echo "- et $((_n - 20)) autre(s) document(s)"
+}
+
+if [ "$MODE" = accueil ]; then
+    if [ ! -f "$TARGET/PROGRESS.md" ]; then
+        echo "À vérifier — PROGRESS.md manquant. Examiner le dossier avant tout cadrage." >&2
+        exit 1
+    fi
+    _type=$(fm_val "$TARGET/PROJECT.md" type)
+    case "$_type" in
+        Core|Life|Code|Hybrid) ;;
+        *) echo "À vérifier — type invalide dans PROJECT.md." >&2; exit 1 ;;
+    esac
+    if [ "$_type" != "$(fm_val "$TARGET/PROGRESS.md" type)" ]; then
+        echo "À vérifier — types différents dans PROJECT.md et PROGRESS.md." >&2
+        exit 1
+    fi
+    _etat=$(accueil_etat) || exit 1
+    # Verrou de close-onboarding.sh : présent seulement pendant une clôture ou après
+    # son interruption. Le script lui-même demande l'état sans ce signal.
+    _interrompue=0
+    if [ -d "$TARGET/.myprojectos/cloture.encours" ] && [ -z "${CLOTURE_DIAGNOSTIC:-}" ]; then
+        _interrompue=1
+    fi
+    case "$_etat" in
+        normal)
+            if [ "$_interrompue" -eq 1 ]; then
+                echo "À vérifier — clôture interrompue. Lancer sh scripts/close-onboarding.sh --check . et suivre sa consigne." >&2
+                exit 1
+            fi
+            echo "Aucun accueil en cours. Reprise normale du projet."; exit 0 ;;
+        structure) echo "À vérifier — rubrique Travail en cours absente ou en double dans PROGRESS.md. Vérifier la structure avant de conclure." >&2; exit 1 ;;
+        conflit) echo "À vérifier — ligne Accueil invalide ou en double dans PROGRESS.md." >&2; exit 1 ;;
+    esac
+    if [ ! -s "$ACCUEIL_DOC" ]; then
+        echo "À vérifier — accueil.md absent du dossier de la skill my-project-os." >&2
+        exit 1
+    fi
+    case "$_etat" in
+        choix\ *)
+            _origine=${_etat#choix }
+            _choix=$(awk '
+                /^<!-- choix:debut -->$/ { ouvert=1; next }
+                /^<!-- choix:fin -->$/ && ouvert { fini=1; exit }
+                ouvert { texte = texte $0 ORS }
+                END { if (!fini || !texte) exit 1; printf "%s", texte }
+            ' "$ACCUEIL_DOC") || {
+                echo "À vérifier — choix initial manquant dans accueil.md." >&2
+                exit 1
+            }
+            printf 'À choisir — %s\n%s\n' "${_origine% | à choisir}" "$_choix"
+            case "$_origine" in adoption*) documents_existants ;; esac ;;
+        reprise\ *)
+            echo "En cours — ${_etat#reprise }"
+            if [ "$_interrompue" -eq 1 ]; then
+                echo "Clôture interrompue à terminer : sh scripts/close-onboarding.sh --check ."
+            elif grep -q '^# close-onboarding.sh — vérifie le cadrage' "$REPO/scripts/close-onboarding.sh" 2>/dev/null; then
+                echo "L'accueil reste ouvert : le cadrage n'est pas clos tant que close-onboarding.sh n'a pas répondu CLOTURE."
+            fi
+            case "$_etat" in reprise\ adoption*) documents_existants ;; esac ;;
+    esac
+    exit 0
+fi
+
 # Préférences de l'utilisateur sur les propositions de l'assistant (DEC-0056) :
 # fichier lu par tout agent, pas une mémoire propre à l'un d'eux. Un refus vaut
 # pour la version de la méthode où il a été donné ; --update-method change la
 # version, la proposition revient.
 PREFS="$TARGET/.myprojectos/preferences"
-SOCLE_VER=$(head -n 1 "$REPO/VERSION" 2>/dev/null | tr -d '[:space:]')
+CUR=$(head -n 1 "$TARGET/VERSION" 2>/dev/null | tr -d '[:space:]')
+SOCLE_VER=$CUR
+# Projet ancien sans VERSION : dater uniquement le refus avec la méthode utilisée.
+if [ -z "$SOCLE_VER" ]; then
+    SOCLE_VER=$(head -n 1 "$REPO/VERSION" 2>/dev/null | tr -d '[:space:]')
+fi
 if [ "$MODE" = refus ]; then
     mkdir -p "$TARGET/.myprojectos"
     {
@@ -182,8 +323,11 @@ if [ "$MODE" = progres ]; then
 fi
 
 # Type du projet, lu dans le frontmatter de PROJECT.md.
-TYPE=$(sed -n 's/^type:[[:space:]]*//p' "$TARGET/PROJECT.md" | head -n 1)
-[ -n "$TYPE" ] || TYPE="(inconnu)"
+TYPE=$(fm_val "$TARGET/PROJECT.md" type)
+case "$TYPE" in
+    Core|Life|Code|Hybrid) ;;
+    *) TYPE="(inconnu)" ;;
+esac
 echo "Projet : $(basename -- "$(cd "$TARGET" && pwd)")  —  type déclaré : $TYPE"
 
 # Le repo méthode lui-même contient des gabarits (templates/), des exemples
@@ -215,10 +359,9 @@ fi
 # au rituel de reprise par la skill assistant.
 if [ "$MODE" = complet ]; then
 echo "Version de la méthode :"
-CUR=$(head -n 1 "$REPO/VERSION" 2>/dev/null | tr -d '[:space:]')
 PRJ=$(sed -n 's/^version_methode:[[:space:]]*//p' "$TARGET/PROJECT.md" | head -n 1 | tr -d '[:space:]')
 if [ -z "$CUR" ]; then
-    warn "version courante introuvable ($REPO/VERSION absent)"
+    warn "version installée introuvable ($TARGET/VERSION absent ou vide)"
 elif [ -z "$PRJ" ] || [ "$PRJ" = "<VERSION>" ]; then
     warn "projet sans empreinte de version (créé avant le versionnement) ; version courante v$CUR"
 else
@@ -321,22 +464,40 @@ fi
 [ "$MODE" = socle ] && exit 0
 
 # --- 2. Extensions selon le type ---------------------------------------------
-case "$TYPE" in
-    *Life*|*Hybrid*)
-        echo "Extension Life :"
-        for f in PREUVES ECHEANCES CORRESPONDANCES; do
-            if [ -f "$TARGET/$f.md" ]; then ok "$f.md"; else fail "$f.md manquant (type $TYPE)"; fi
-        done
-        ;;
-esac
-case "$TYPE" in
-    *Code*|*Hybrid*)
-        echo "Extension Code :"
-        for f in CONSTITUTION STACK_VALIDATION ARCHITECTURE SPECS TEST_PLAN IMPACT_ANALYSIS RELEASE; do
-            if [ -f "$TARGET/$f.md" ]; then ok "$f.md"; else fail "$f.md manquant (type $TYPE)"; fi
-        done
-        ;;
-esac
+if [ "$TYPE" = "(inconnu)" ]; then
+    warn "PROJECT.md : type absent ou invalide dans l'en-tête (Core, Life, Code ou Hybrid). Faire confirmer le type."
+fi
+if [ -f "$TARGET/PROGRESS.md" ]; then
+    PROGRESS_TYPE=$(fm_val "$TARGET/PROGRESS.md" type)
+    case "$PROGRESS_TYPE" in
+        Core|Life|Code|Hybrid)
+            if [ "$TYPE" != "(inconnu)" ] && [ "$TYPE" != "$PROGRESS_TYPE" ]; then
+                warn "PROGRESS.md : type $PROGRESS_TYPE différent de PROJECT.md ($TYPE). Faire confirmer le type avant d'aligner les en-têtes."
+            fi ;;
+        *) warn "PROGRESS.md : type absent ou invalide dans l'en-tête. Vérifier avec l'utilisateur le type déclaré dans PROJECT.md ($TYPE)." ;;
+    esac
+fi
+
+# Un ensemble complet peut révéler une ancienne greffe incohérente. Un fichier
+# isolé (par exemple ARCHITECTURE.md) ne permet pas de conclure.
+check_extension() {
+    _extension=$1
+    shift
+    case "$TYPE" in
+        "$_extension"|Hybrid)
+            echo "Extension $_extension :"
+            for f do
+                if [ -f "$TARGET/$f.md" ]; then ok "$f.md"; else fail "$f.md manquant (type $TYPE)"; fi
+            done ;;
+        Core|Life|Code)
+            for f do
+                [ -f "$TARGET/$f.md" ] || return 0
+            done
+            warn "Tous les fichiers de l'extension $_extension sont présents mais le type déclaré est $TYPE. Faire confirmer le type du projet." ;;
+    esac
+}
+check_extension Life PREUVES ECHEANCES CORRESPONDANCES
+check_extension Code CONSTITUTION STACK_VALIDATION ARCHITECTURE SPECS TEST_PLAN IMPACT_ANALYSIS RELEASE
 
 # --- 2ter. Life : organisation thématique (02_sujets/) -----------------------
 # DEC-0032/DEC-0033 : au-delà de ~5 fichiers de travail thématiques (hors
@@ -530,6 +691,15 @@ fi
 echo "PROGRESS.md compact :"
 controle_progres
 
+if [ -f "$TARGET/PROGRESS.md" ]; then
+    _structure=$(accueil_etat complet)
+    case "$_structure" in
+        structure) warn "PROGRESS.md : rubrique Travail en cours absente ou en double. Vérifier le point de reprise." ;;
+        conflit) warn "PROGRESS.md : ligne Accueil invalide ou en double." ;;
+        manque\ *) warn "PROGRESS.md : rubriques du gabarit absentes, vérifier la conservation du suivi — ${_structure#manque }" ;;
+    esac
+fi
+
 # --- 4. Placeholders résiduels -----------------------------------------------
 echo "Substitution des gabarits :"
 # NB : $EXCLUDES après --include (BSD grep applique la dernière option qui matche).
@@ -599,10 +769,15 @@ if [ "${_slash_n:-0}" -gt 0 ]; then
     _bad_date=1
 fi
 
-# 6c. Mois en toutes lettres (français).
+# 6c. Un courrier peut garder les dates françaises. Le registre
+# CORRESPONDANCES.md et les autres fichiers de suivi restent contrôlés.
 _mois='janvier|février|fevrier|mars|avril|mai|juin|juillet|août|aout|septembre|octobre|novembre|décembre|decembre'
+_dates_excludes=$EXCLUDES
+case "$TYPE" in
+    Life|Hybrid) _dates_excludes="$_dates_excludes --exclude-dir=05_correspondances" ;;
+esac
 # shellcheck disable=SC2086
-_lit_n=$(grep -rhniE "[0-9]{1,2} ($_mois) 20[0-9]{2}" "$TARGET" --include='*.md' $EXCLUDES 2>/dev/null | wc -l | tr -d ' ')
+_lit_n=$(grep -rhniE "[0-9]{1,2} ($_mois) 20[0-9]{2}" "$TARGET" --include='*.md' $_dates_excludes 2>/dev/null | wc -l | tr -d ' ')
 if [ "${_lit_n:-0}" -gt 0 ]; then
     warn "$_lit_n date(s) en toutes lettres (mois en français), à passer en YYYY-MM-DD"
     _bad_date=1
@@ -777,9 +952,13 @@ fi
 # Avertissement, jamais bloquant : recréer un lien cassé reste un geste humain.
 # On scanne les dossiers d'installation eux-mêmes (pas la source), sinon un
 # lien cassé par un renommage/déplacement de la source ne serait plus détecté.
-if [ -d "$TARGET/.claude/skills" ] || [ -d "$TARGET/.agents/skills" ] || [ -d "$TARGET/98_configuration/skills" ]; then
+if [ -d "$TARGET/.claude/skills" ] || [ -d "$TARGET/.agents/skills" ] || [ -d "$TARGET/98_configuration/skills" ] || [ -f "$TARGET/.myprojectos/manifest" ]; then
     echo "Skills portables :"
     _skill_issue=0
+    if grep -Fqx '98_configuration/skills/my-project-os/accueil.md' "$TARGET/.myprojectos/manifest" 2>/dev/null && [ ! -s "$ACCUEIL_DOC" ]; then
+        warn "accueil.md absent ou vide dans la skill my-project-os malgré le manifest. Vérifier la copie de la méthode."
+        _skill_issue=1
+    fi
     for _agentdir in .claude/skills .agents/skills; do
         [ -d "$TARGET/$_agentdir" ] || continue
         for _link in "$TARGET/$_agentdir"/*; do
@@ -924,12 +1103,11 @@ for ev in s.get("hooks",{}).values():
     # protocole PreToolUse (Hermès, Codex). On vérifie la présence du hook sur
     # un projet Code/Hybrid (et son absence ailleurs, sans avertissement).
     if [ -f "$TARGET/PROJECT.md" ]; then
-        _ptype=$(sed -n 's/^type:[[:space:]]*//p' "$TARGET/PROJECT.md" | head -n 1 | tr -d '[:space:]')
-        case "$_ptype" in
+        case "$TYPE" in
             Code|Hybrid)
                 [ -f "$TARGET/.claude/hooks/hook-pre-git.sh" ] \
                     && ok "garde-fou Git destructif installé (Code/Hybrid)" \
-                    || warn "projet $_ptype sans garde-fou Git destructif (hook-pre-git.sh) — prévu depuis la version qui l'introduit"
+                    || warn "projet $TYPE sans garde-fou Git destructif (hook-pre-git.sh) — prévu depuis la version qui l'introduit"
                 ;;
         esac
     fi

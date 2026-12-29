@@ -28,6 +28,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Accueil rapide ou guidé, reprise et mise à jour
+        run: sh scripts/tests/test-accueil.sh
+
+      - name: Clôture de l'accueil (refus sans écriture, clôture unique, reprise)
+        run: sh scripts/tests/test-cloture.sh
+
+      - name: Types de projet et greffes sans écrasement
+        run: sh scripts/tests/test-installation.sh
+
       - name: Création Core seul, check sans bloquant
         run: |
           sh scripts/init-project.sh /tmp/p-core

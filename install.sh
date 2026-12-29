@@ -56,6 +56,5 @@ while [ "$_i" -lt "$_argc" ]; do
     [ "$_arg" = "--sync" ] || set -- "$@" "$_arg"
 done
 
+# L'installateur donne la consigne propre au scénario, y compris via curl | sh.
 sh "$INIT" "$@"
-
-echo "MyProjectOS installé. Le projet est autonome (hooks dans .claude/hooks/)."

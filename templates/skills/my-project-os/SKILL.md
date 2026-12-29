@@ -1,6 +1,6 @@
 ---
 name: my-project-os
-description: Assistant de pilotage des projets organisés avec la méthode MyProjectOS. À utiliser pour reprendre un projet à froid ("Reprends le projet"), produire l'état d'un projet (où en est-on, dernière action, prochaine action), ranger une information ou un document au bon endroit, expliquer le système à un non-développeur, cadrer un nouveau projet (besoin, périmètre, stack, découpage en tâches), adopter un projet existant désordonné, vérifier et appliquer une mise à jour de la méthode, et clôturer proprement une session. Se déclenche dès l'ouverture d'un dossier contenant PROJECT.md et PROGRESS.md, ou quand l'utilisateur demande où en est un projet.
+description: Assistant de pilotage des projets organisés avec la méthode MyProjectOS. À utiliser pour reprendre un projet à froid ("Reprends le projet"), produire l'état d'un projet (où en est-on, dernière action, prochaine action), ranger une information ou un document au bon endroit, expliquer le système à un non-développeur, guider le premier accueil (« Aide-moi à démarrer ce projet », « Reprends ma configuration », parcours rapide ou guidé), cadrer un nouveau projet, adopter un projet existant désordonné, vérifier et appliquer une mise à jour de la méthode, et clôturer proprement une session. Se déclenche dès l'ouverture d'un dossier contenant PROJECT.md et PROGRESS.md, ou quand l'utilisateur demande où en est un projet.
 ---
 
 # Skill assistant MyProjectOS
@@ -25,9 +25,9 @@ Extension **Life** : `PREUVES.md` (`P-XXXX`), `ECHEANCES.md`, `CORRESPONDANCES.m
 Extension **Code** : `AGENTS.md`, `STACK_VALIDATION.md`, `ARCHITECTURE.md`, `SPECS.md` (`F-XXX`), `TEST_PLAN.md`, `IMPACT_ANALYSIS.md` (`IA-XXX`), `RELEASE.md`.
 Extension **Knowledge** : `docs/INDEX.md`, `docs/kb_governance.md`, `docs/01_global/`, `docs/02_domains/`, `docs/03_details/`, `docs/runbooks/`, `docs/plan/`, et souvent `SUJETS.md` à la racine (routeur métier). Elle est transverse et peut cohabiter avec Life, Code ou Hybrid.
 
-`98_configuration/` (tous types) : présent dès la création de tout projet. Porte `98_configuration/skills/`, source canonique unique de toutes les skills du projet, la skill assistant `my-project-os` elle-même comprise (posée par `init-project.sh`, rafraîchie par `--update-method`, voir garde-fous). Porte aussi la gouvernance des intégrations d'outils tiers partagées entre agents (`GOUVERNANCE_<OUTIL>.md`) et le handoff asynchrone inter-agents (`HANDOFF_<AGENT-A>_<AGENT-B>.md`), créés à la demande dès qu'un projet est piloté par plusieurs agents ou dépend d'un outil externe partagé (ex. gestion de tâches). Gabarits : `templates/configuration/`, en préférant une variante pré-remplie par outil si elle existe (ex. `GOUVERNANCE_BLUE.md`) au gabarit générique vide `GOUVERNANCE_INTEGRATION.md`.
+`98_configuration/` (tous types) : présent dès la création de tout projet. Porte `98_configuration/skills/`, source canonique unique de toutes les skills du projet, la skill assistant `my-project-os` elle-même comprise (posée par `init-project.sh`, rafraîchie par `--update-method`, voir garde-fous). Porte aussi la gouvernance des intégrations d'outils tiers partagées entre agents (`GOUVERNANCE_<OUTIL>.md`) et le handoff asynchrone inter-agents (`HANDOFF_<AGENT-A>_<AGENT-B>.md`), créés à la demande dès qu'un projet est piloté par plusieurs agents ou dépend d'un outil externe partagé (ex. gestion de tâches). Gabarits : `templates/configuration/`, en préférant une variante pré-remplie par outil si elle existe au gabarit générique vide `GOUVERNANCE_INTEGRATION.md`.
 
-`97_gouvernance/` (tous types) : droit local du projet (règles de validation, décisions et rituels propres au projet), présent dès la création mais supprimable par l'utilisateur, jamais recréé ensuite. Gabarit `templates/configuration/GOUVERNANCE_LOCALE.md`, à la demande (voir Mode 5, étape 8).
+`97_gouvernance/` (tous types) : droit local du projet (règles de validation, décisions et rituels propres au projet), présent dès la création mais supprimable par l'utilisateur, jamais recréé ensuite. Gabarit `templates/configuration/GOUVERNANCE_LOCALE.md`, à la demande (voir « Outils au cadrage »).
 
 Règle d'or : **une information, un seul endroit**. État présent → PROGRESS ; historique daté → CHANGELOG ; pourquoi → DECISIONS ; tâches → TASKS ; preuves → PREUVES. Les autres fichiers référencent par identifiant, ils ne recopient pas.
 
@@ -45,11 +45,17 @@ reprendre → exécuter UNE tâche → clôturer → vider le contexte → recom
 
 ## Détecter le contexte
 
-1. Si le dossier courant contient `PROJECT.md` + `PROGRESS.md` → c'est un projet MyProjectOS. Lire le `type` dans l'en-tête de `PROGRESS.md` (Core / Life / Code / Hybrid) pour savoir quelles extensions sont actives.
+1. Si le dossier courant contient `PROJECT.md` + `PROGRESS.md` → c'est un projet MyProjectOS. Vérifier que les en-têtes de `PROJECT.md` et `PROGRESS.md` déclarent le même `type` (Core, Life, Code ou Hybrid). En cas de divergence, de liste ou de valeur absente, montrer l’écart et faire confirmer le type avant d’aligner les en-têtes ou de greffer une extension. Le contrôle utilise `PROJECT.md` pour vérifier les fichiers requis.
 2. Si `docs/INDEX.md` + `docs/kb_governance.md` existent → l'extension Knowledge est active : appliquer la navigation progressive et l'analyse transverse. Si `SUJETS.md` existe à la racine, le lire **avant** `docs/INDEX.md` pour toute demande métier.
 3. S'il n'y a aucun fichier sacré mais des sous-dossiers de projets → lister les projets et demander lequel reprendre.
-4. Si le dossier est vide (ou l'utilisateur veut démarrer) → mode 5, **cadrage**.
-5. Si le dossier est peuplé mais sans `PROJECT.md` → mode 6, **adoption**.
+4. Un seul des fichiers `PROJECT.md` et `PROGRESS.md` présent → diagnostic en lecture seule et réparation ciblée sur accord. Ne pas traiter ce projet comme un dossier vierge.
+5. Dossier vide → mode 5. Dossier peuplé sans ces deux fichiers → mode 6. Si la demande est seulement d’installer, s’arrêter à la structure vérifiée.
+
+### Premier accueil avant la reprise normale
+
+Après les vérifications de contexte, lire la rubrique « Travail en cours » du `PROGRESS.md` racine. Une ligne `- **Accueil** —` à cet endroit, ou la demande explicite « Aide-moi à démarrer ce projet », « Reprends ma configuration » ou « Complète ma configuration », oriente vers [accueil.md](accueil.md) dans ce même dossier. Vérifier le point de reprise avec `sh scripts/check-project.sh --accueil .`. Ne pas reposer un choix déjà donné. En cas d’écart, faire confirmer avant d’écrire. À la première ouverture, présenter le choix au lieu de réciter les exemples des gabarits. Une tâche précise de l’utilisateur reste prioritaire. À la fin du cadrage, relire la section « Sortie à faire valider » du guide : `sh scripts/close-onboarding.sh --check .`, une seule validation, puis `--apply`. Rendre les quatre lignes affichées, même en rapide. N’annoncer « cadrage validé » que sur `CLOTURE` ou `DEJA_CLOTURE`.
+
+Sans ligne d’accueil ni demande de configuration, suivre le mode 1. Une mise à jour, des exemples non remplis ou une option absente ne justifient pas de relancer l’entretien. « Adapter mes outils » ouvre directement le mode 2.
 
 ## Mode 1 — Reprise (par défaut)
 
@@ -96,6 +102,8 @@ Points de vigilance : <problèmes ouverts, actions à valider>
 
 Déclencheurs : « Où je range ça ? », un document arrive, une info doit être consignée, on démarre une feature.
 
+- **« Adapter mes outils » ou « Que puis-je faire ici ? »** → vérifier les sources dans `98_configuration/skills/`, les accès de l’agent courant, les limites déclarées et les refus actifs. Résumer ce qui fonctionne, ce qui manque et un geste utile. Suivre « Outils au cadrage » pour l’option demandée, sans relancer le cadrage. Pour « Montre-moi mes réglages », consulter aussi les refus du projet dans `PROGRESS.md`.
+
 - **Une demande métier** (« les dépenses maison », « le dossier Untel ») → si `SUJETS.md` existe, y trouver le sujet canonique, l'ordre de lecture et la **source fraîche prioritaire** avant toute réponse. Ne jamais répondre depuis une synthèse sans avoir vérifié la source fraîche déclarée.
 - **Une information** → l'aiguiller selon la frontière des fichiers sacrés (tableau ci-dessus).
 - **Un document entrant** (PDF, email, pièce) → `00_inbox/` d'abord, puis classer dans le bon dossier numéroté. Renommer selon les conventions : minuscules, tirets, sans accents, daté `YYYY-MM-DD-...` si c'est un document daté.
@@ -131,6 +139,8 @@ Expliquer en langage simple un fichier, une convention, un identifiant, un dossi
 
 ## Mode 4 — Clôture
 
+Pour une pause ou la validation du premier cadrage, suivre d’abord la sortie des modes 5 et 6 dans [accueil.md](accueil.md). Le bilan de l’accueil remplace le résumé générique de cette étape.
+
 Déclencheurs : « On s'arrête », fin de session, changement de sujet, **tâche de l'itération terminée** (dans ce cas tu la proposes toi-même, sans attendre).
 
 1. Produire le résumé **en priorité**, avant toute autre action :
@@ -145,7 +155,7 @@ Prochaine action : <...>
 
 2. Déléguer, en parallèle ou juste après le résumé, la mise à jour des fichiers Core à un sous-agent (`general-purpose`, modèle le moins cher qui suffit) :
    - `PROGRESS.md` : refléter l'état réel **et** mettre à jour son bloc d'en-tête (`derniere_maj`, `prochaine_action`, `statut`). C'est une règle immuable. Réécrire les faits à leur place plutôt qu'ajouter un paragraphe daté, renvoyer à l'entrée `CHG-` sans la raconter, retirer ce qui est fait. Sur un sujet : d'abord le `PROGRESS.md` du sujet (en-tête compris), puis `sh scripts/sync-progress.sh .` pour projeter le parent ; son bloc « sujets » ne s'édite pas à la main.
-   - `CHANGELOG.md` : ajouter une entrée `CHG-YYYYMMDD-HHMM` pour ce qui a changé.
+   - `CHANGELOG.md` : lire l’heure locale avec `date '+CHG-%Y%m%d-%H%M'` avant l’écriture. Regrouper les changements du même lot. Ne jamais extrapoler l’heure depuis l’entrée précédente.
    - `DECISIONS.md` : `DEC-XXXX` pour toute décision structurante prise (contexte, options, choix, raison, conséquences).
    - `TASKS.md` : cocher les tâches faites, ajouter celles qui apparaissent.
    - Le sous-agent vérifie aussi la reprise à froid : « un agent qui ne lit que les fichiers pourrait-il reprendre ? » Si non, il complète PROGRESS avant de rendre la main.
@@ -156,48 +166,35 @@ Prochaine action : <...>
 
 ## Mode 5 — Cadrage (et initialisation)
 
-Déclencheurs : dossier vide, « je démarre un projet », « j'ai une idée de site / SaaS / dossier à monter », ou `PROJECT.md` resté en gabarit.
+Pour un nouveau projet, utiliser le choix de [l’accueil](accueil.md) et demander le résultat visé avant de poser la structure. Si l’installation a déjà eu lieu, reprendre directement le parcours à partir des réponses connues.
 
-Le but : que l'utilisateur ne se perde ni dans la définition du besoin, ni dans la stack, ni dans le découpage. Tu conduis l'interview, **une question à la fois**, tu reformules, et l'humain valide.
+1. Confirmer le dossier et le type avec la personne. Core pour le suivi simple, Life pour les démarches et preuves, Code pour le logiciel, Hybrid pour les deux. Knowledge complète chacun pour naviguer dans des sources denses.
+2. Sur accord et uniquement si nécessaire, suivre la méthode 1 de `docs/INSTALL-AGENT.md` du dépôt méthode. Depuis un clone local, `sh <REPO>/scripts/init-project.sh <chemin-projet> [--life] [--code] [--knowledge]`. Vérifier l’installation.
+3. Dérouler le parcours rapide ou guidé de `98_configuration/skills/my-project-os/accueil.md` jusqu’à la relecture. Cette procédure commune au mode 6 couvre les questions, les volets actifs, la pause et la fin (clôture par `scripts/close-onboarding.sh`, après accord). L’utilisateur peut toujours terminer en rapide ou compléter plus tard.
 
-1. **Le pourquoi.** Quel problème ce projet résout-il ? Pour qui ? Qu'est-ce qui se passe si on ne le fait pas ?
-2. **Le périmètre.** Ce qui est inclus, et surtout ce qui est **exclu**. Chasser le flou : si une réponse est vague, poser la question de relance plutôt que de supposer.
-3. **Les critères de réussite.** À quoi verra-t-on que c'est réussi ? Mesurable ou observable.
-4. **Les risques et contraintes.** Délais, budget, dépendances, points sensibles.
-5. **Le type et les extensions.** Core seul, Life, Code ou Hybrid, + Knowledge si la documentation sera dense. Expliquer le choix en une phrase.
-6. **Poser la structure** (si pas déjà fait) :
+### Outils au cadrage
 
-   ```sh
-   curl -fsSL https://raw.githubusercontent.com/Mediatros/MyProjectOS/main/install.sh \
-     | sh -s -- <chemin-projet> [--life] [--code] [--knowledge]
-   ```
+Seul `my-project-os` est installé par défaut. Partir d’un besoin exprimé et des ressources vérifiées du projet. Le catalogue `docs/OUTILS.md` appartient au dépôt méthode et peut être absent du projet. Dans ce cas, continuer avec les moyens locaux. Ne pas proposer une option indisponible, déjà équipée, refusée ou reportée.
 
-   (Depuis un clone local du dépôt méthode : `sh <REPO>/scripts/init-project.sh` avec les mêmes flags.)
-7. **Pré-remplir `PROJECT.md`** avec les réponses, le soumettre à relecture. Un `PROJECT.md` en gabarit est un cadrage non terminé.
-8. **Proposer le catalogue d'outils** (`docs/OUTILS.md` du dépôt méthode : suivi visuel Blue, boîte mail AgentMail, gestion des secrets, Tailscale, skills utilitaires comme `courrier-manuscrit`). Tout est optionnel : présenter en une phrase ce qui correspond au besoin exprimé, jamais de liste exhaustive imposée. Cas le plus fréquent, le suivi visuel : demander « Utilises-tu un outil de suivi de tâches ? », présenter Blue (blue.cc) en une phrase (interface visuelle qui reflète `TASKS.md`, consultable depuis un téléphone). Question fermée : « veux-tu que j'active Blue sur ce projet ? » Si oui, poser `98_configuration/GOUVERNANCE_BLUE.md` à partir de `templates/configuration/GOUVERNANCE_BLUE.md` (voir `docs/NAMING-CONVENTIONS.md`) et guider le remplissage des IDs (organisation, workspace, lists, tags, custom field). Une fois la gouvernance posée, proposer aussi la skill technique portable : « veux-tu que je pose la skill Blue installable (CLI + GraphQL) ? » Si oui, copier `templates/skills/blue-app/` vers `98_configuration/skills/blue-app/` (source canonique du projet), demander quel backend de secrets convient à cet agent (voir `docs/OUTILS.md` § secrets et l'`INSTALL.md` de la skill — saisie hors-bande par défaut), l'installer chez soi selon ce même `INSTALL.md`, puis inscrire la ligne correspondante au tableau d'équipement de `GOUVERNANCE_BLUE.md` (section « Accès technique »). Même déroulé pour tout autre outil du catalogue (gouvernance si outil à compte, onboarding de l'`INSTALL.md`, équipement). Si non, ne rien poser : ces fichiers de gouvernance restent à la demande, jamais imposés.
+Pour le suivi, utiliser `TASKS.md`. Ne proposer un tableau externe ou une synchronisation que sur demande explicite, en respectant les refus du projet. Une intégration personnelle visible sur la machine ne fait pas partie des outils installés dans le projet.
+
+Pour chaque outil choisi, vérifier l’autonomie et les prérequis, respecter son `INSTALL.md`, utiliser la source unique `98_configuration/skills/<outil>/`, équiper les agents convenus et renseigner le tableau d’équipement. Saisie des secrets hors conversation. Demander confirmation avant toute opération distante. Une option reportée ne bloque pas la suite.
 
 Si une règle de gouvernance propre au projet apparaît pendant l'interview (validation ou décision spécifique au projet, rituel local, règle de contenu propre), le dossier `97_gouvernance/` existe déjà (présent dès la création) : proposer d'y remplir `GOUVERNANCE_LOCALE.md` (gabarit `templates/configuration/GOUVERNANCE_LOCALE.md`) plutôt que de laisser la règle se perdre dans la conversation. Comme le catalogue d'outils, une réponse négative suffit, pas de re-proposition à chaque session.
 
-**Volet Code** (projet Code ou Hybrid), dans cet ordre et sans sauter d'étape :
-
-1. `CONSTITUTION.md` : les principes non négociables du projet (qualité, simplicité, sécurité).
-2. `STACK_VALIDATION.md` : la stack proposée, chaque brique **vérifiée et sourcée** (versions compatibles entre elles, datées du jour). C'est un gate : aucune ligne de code avant validation.
-3. `SPECS.md` : les fonctionnalités (`F-XXX`), avec le réflexe clarify (nommer ce qui est ambigu et poser la question, plutôt que choisir en silence).
-4. **Découpage dans `TASKS.md`** : traduire les specs en tâches conformes au cycle de travail (une tâche = une itération, critère vérifiable). Proposer l'ordre, l'humain valide.
-
 ## Mode 6 — Adoption (projet existant)
 
-Déclencheurs : dossier peuplé sans `PROJECT.md`, « mets ce projet sous méthode », « range-moi ce bazar ».
+Déclencheurs : dossier peuplé sans `PROJECT.md` ni `PROGRESS.md`, « mets ce projet sous méthode », « range-moi ce bazar ».
 
 Suivre le protocole `docs/INSTALL-AGENT.md` du dépôt méthode, section « Méthode 2 ». Résumé opérationnel :
 
 1. **Inventaire** en lecture seule (arborescence, types de fichiers, traces git, README).
 2. **Classification** : rapprocher l'existant des fichiers sacrés, dossiers numérotés et extensions.
 3. **Proposition de mapping** présentée à l'humain, avec questions fermées. **Aucun déplacement avant validation** : la réorganisation est une action sensible.
-4. **Exécution** : greffe `--into-existing` (ne pose que les fichiers manquants), puis uniquement les déplacements validés.
-5. **Remplissage assisté** de `PROJECT.md` et `PROGRESS.md` depuis les traces, marqué « à confirmer », soumis à relecture.
-6. **Proposer le catalogue d'outils** : même déroulé qu'en Mode 5, étape 8 (`docs/OUTILS.md` ; cas le plus fréquent : Blue via `98_configuration/GOUVERNANCE_BLUE.md`), une fois `TASKS.md` peuplé. Si une règle de gouvernance propre au projet est apparue pendant l'inventaire ou la classification (étapes 1-2), proposer aussi `97_gouvernance/GOUVERNANCE_LOCALE.md`, même logique qu'en Mode 5.
-7. **Rapport** : entrée `CHG-` dans le `CHANGELOG.md` du projet, puis `sh scripts/check-project.sh` (zéro bloquant attendu).
+4. **Exécution** : greffe `--into-existing` (ne pose que les fichiers manquants), puis uniquement les déplacements validés. Si la greffe s’arrête, suspendre les déplacements et appliquer la rubrique « Compléter une installation ou résoudre un conflit de type » de `docs/INSTALL-AGENT.md`.
+5. **Accueil après greffe** — suivre [accueil.md](accueil.md) avec les éléments déjà recueillis. Si la greffe a déjà réussi, repartir ici. Demander uniquement ce qui manque et faire confirmer les déductions.
+6. **Outils** — appliquer la section « Outils au cadrage » pendant ce même parcours.
+7. **Rapport** — vérifier la sortie de l’accueil, sans doublon. Préciser les créations, les éléments conservés et les déplacements ou renommages vérifiés, y compris leur absence. Consigner ce rapport dans une entrée `CHG-` du `CHANGELOG.md`, avant la clôture par `scripts/close-onboarding.sh`, et exécuter `sh scripts/check-project.sh` (zéro bloquant attendu).
 8. **Paire d'instructions** : un projet adopté arrive souvent avec son propre `CLAUDE.md` ou son propre `AGENTS.md`, que la greffe conserve en le signalant. Lancer `sh scripts/check-project.sh --socle .` et, sur un code 2, proposer tout de suite l'alignement (section « Alignement de la paire d'instructions ») : tant qu'il n'est pas fait, les agents ne suivent pas les mêmes règles.
 
 ## Mode 7 — Mise à jour de la méthode
@@ -258,7 +255,7 @@ La mise à jour de la méthode exige un `PROGRESS.md` dans chaque dossier `02_*/
 1. Si `PROGRESS.md` porte les marqueurs `sujets:debut` et `sujets:fin`, et que l'`AGENTS.md` du projet ne l'interdit pas, lancer `sh scripts/sync-progress.sh .`. Une règle locale contraire s'applique. Vérifier qu'aucune copie `*sync-conflict*` de `PROGRESS.md` n'existe : sinon, la résoudre d'abord.
 2. Copier le fichier tel quel dans `99_archive/PROGRESS-YYYY-MM-DD-avant-compaction.md`. Rien n'est perdu.
 3. Classer chaque bloc, en-tête compris : `prochaine_action` revient à une seule ligne, le reste de ce champ part vers le corps du fichier ou `TASKS.md`.
-   - **état présent** → reste, réécrit en quelques lignes ;
+   - **état présent** → reste, réécrit en quelques lignes. Conserver telle quelle la ligne d’accueil en cours dans « Travail en cours ».
    - **historique** → sort ; s'il n'a pas d'entrée `CHG-`, en créer une avant de le retirer ;
    - **décision** → une ligne et le renvoi à sa `DEC-` ; sans `DEC-` alors qu'elle est structurante, la créer ;
    - **tâche** → `TASKS.md` ;

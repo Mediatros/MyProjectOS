@@ -4,11 +4,11 @@ Dossier présent dès la création de tout projet MyProjectOS, ce dépôt compri
 
 ## Quand créer les autres fichiers
 
-`GOUVERNANCE_<OUTIL>.md` et `HANDOFF_<AGENT-A>_<AGENT-B>.md` se créent dès qu'un projet est piloté par plusieurs agents/outils partagés et qu'il faut une source unique pour éviter les divergences silencieuses (ex. deux skills qui remplissent Blue différemment). `skills/`, lui, existe toujours.
+`GOUVERNANCE_<OUTIL>.md` et `HANDOFF_<AGENT-A>_<AGENT-B>.md` se créent dès qu'un projet est piloté par plusieurs agents/outils partagés et qu'il faut une source unique pour éviter les divergences silencieuses (ex. deux skills qui mettent à jour le même agenda différemment). `skills/`, lui, existe toujours.
 
 ## Contenu
 
-- `GOUVERNANCE_<OUTIL>.md` — règles de fond d'une intégration (Blue, Notion, Linear...).
+- `GOUVERNANCE_<OUTIL>.md` — règles de fond d'une intégration (agenda, messagerie...).
 - `HANDOFF_<AGENT-A>_<AGENT-B>.md` — boîte aux lettres asynchrone inter-agents (append-only).
 - `skills/` — source canonique **unique** de **toutes** les skills du projet, y compris la skill assistant `my-project-os` (posée par `init-project.sh`, voir `98_configuration/skills/my-project-os/SKILL.md`) ; `README.md` y sert de tableau de bord du parc.
 - Gabarits : `templates/configuration/`.

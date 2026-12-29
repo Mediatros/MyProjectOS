@@ -97,18 +97,68 @@ sh scripts/check-project.sh
 
 Il signale, sans rien modifier :
 - **alignement de version** : l'empreinte `version_methode` du projet comparée à `VERSION` ;
+- **type du projet** — avertissement si les en-têtes de `PROJECT.md` et `PROGRESS.md` indiquent des types différents, absents ou invalides, ou si tous les fichiers d’une extension Life ou Code non déclarée sont présents. [Procédure d’alignement](INSTALL-AGENT.md#greffe).
 - **fichiers sacrés** manquants (Core, puis extensions Life / Code / Knowledge selon le `type:` déclaré dans `PROJECT.md`) ;
 - **PROGRESS périmé** : `derniere_maj` absent, illisible, ou plus vieux que 14 jours ;
 - **PROGRESS non compact** (section 3bis, DEC-0057, avec ou sans sujets) : plus de 20 000 octets hors bloc projeté, lignes barrées, tâche cochée dans `TASKS.md` encore citée dans l'en-tête, « Travail en cours » ou « Prochaines étapes ». Faux positif assumé : une tâche close citée dans un chantier encore vivant ; seul un identifiant est comparé, une contradiction de sens n'est pas détectée. Lancé seul à la reprise, à la clôture et après une mise à jour de la méthode par `--progres` (0 conforme, 2 compaction à proposer, 3 refus consigné par `--progres-refus` jusqu'à la version suivante), sans parcourir le projet ;
 - **placeholders** de gabarit non substitués (nom du projet resté en balise) ;
 - **références cassées** : un `DEC-XXXX` ou `CHG-YYYYMMDD-HHMM` cité quelque part mais absent du registre correspondant ;
   - `99_archive/` est exclu des scans croisés de contenu depuis DEC-0041 : zone froide consultée sur demande, ses identifiants ne déclenchent pas d'avertissement (repo méthode uniquement) ;
-- **format de date** : dates `JJ/MM/AAAA`, mois en toutes lettres, champs datés hors `YYYY-MM-DD` ;
+- **format de date** : dates `JJ/MM/AAAA`, mois en toutes lettres (hors dossiers `05_correspondances/` des projets Life et Hybrid, où un courrier garde sa forme naturelle), champs datés hors `YYYY-MM-DD` ;
 - **RETEX** (si un dossier `RETEX/` existe) : statut absent ou hors des cinq valeurs fermées, et RETEX déclaré fermé sans référence `DEC-XXXX`/`CHG-` justifiant la clôture ;
 - **progrès par sujet** (section 2quater, dès qu'un dossier `02_*/Sxx_*/` existe) : sujet sans `PROGRESS.md`, en-tête incomplet ou statut hors `actif` / `en pause` / `clos`, sujet `actif` périmé (14 jours ; un sujet `en pause` peut dormir), sujet `clos` depuis plus de 30 jours (à archiver), `etat` ou `prochaine_action` vide ou de plus de 200 caractères, carte `INDEX.md` absente, ligne manquante, objet resté « à compléter » ou ligne vers un dossier disparu, parent en retard sur les sujets ou sans zone « sujets », parent de plus de 120 lignes hors bloc projeté ;
 - **conflits de synchronisation** (section 14) : toute copie `*sync-conflict*` hors `99_archive/`, à comparer, fusionner et supprimer.
 
 Sortie : `[ok]` / `[!]` avertissement / `[X]` bloquant, puis un bilan. Code de sortie 1 s'il existe au moins un bloquant, 0 sinon. Comme les hooks, le script reste informatif et ne bloque jamais un flux de travail.
+
+## Vérifier l’accueil en lecture seule
+
+Depuis la racine du projet, `sh scripts/check-project.sh --accueil .` lit les deux types et la ligne **Accueil** de « Travail en cours » dans `PROGRESS.md`. Il renvoie 0 si le choix initial, le point de reprise ou la reprise normale peut être déterminé. Un code 1 signale un dossier incomplet, un type incohérent, une ligne ambiguë ou un guide requis manquant. Les exemples situés ailleurs, les choix d’outils et les gabarits inachevés ne déclenchent rien.
+
+Le contrôle complet avertit si le manifeste déclare `accueil.md` et que le guide manque ou est vide. Un accueil différé est un choix normal.
+
+Lorsque le guide est installé, les deux contrôles vérifient aussi l'emplacement du repère. « Travail en cours » en double est signalé dans tous les cas. Son absence l'est quand une ligne Accueil subsiste ailleurs, ou quand `PROGRESS.md` suit encore le gabarit (délimiteur `sujets:debut` et au moins cinq des neuf titres). Quand le gabarit est reconnu et que « Travail en cours » figure une seule fois, le contrôle complet liste les autres rubriques disparues. Si « Travail en cours » manque, lui seul est nommé : les autres pertes apparaissent au contrôle suivant, une fois ce titre rétabli.
+
+Limites assumées :
+
+- un `PROGRESS.md` réécrit sans le délimiteur, ou avec moins de cinq titres du gabarit, est traité comme un suivi personnalisé et ne déclenche rien ;
+- le contrôle compare des titres, pas le contenu des rubriques ;
+- l'exception sur les dates ne couvre pas un courrier rangé ailleurs que dans `05_correspondances/` ;
+- la version comparée est celle du fichier `VERSION` du projet contrôlé.
+
+Le contrôle ne juge ni la qualité des réponses ni l’accord humain, vérifiés dans [le parcours accompagné](../templates/skills/my-project-os/accueil.md).
+
+## Clore l'accueil : `close-onboarding.sh`
+
+À partir de la v0.36.0, cette commande vérifie le cadrage puis clôt l'accueil. Aucun hook ne la déclenche : l'assistant la lance en suivant le [guide d'accueil](../templates/skills/my-project-os/accueil.md), la personne continue à lui parler naturellement.
+
+```sh
+sh scripts/close-onboarding.sh --check .
+sh scripts/close-onboarding.sh --apply --attendu <empreinte> .
+```
+
+`--check` ne modifie rien. Sur `PRET`, l'assistant présente le cadrage et demande l'accord. Après un accord explicite seulement, il lance la commande `--apply --attendu` affichée. Celle-ci ne modifie que `PROGRESS.md` (retrait de la ligne Accueil, date) et `CHANGELOG.md` (entrée de clôture), avec un verrou temporaire.
+
+En adoption, `sh scripts/check-project.sh --accueil .` liste les documents existants à lire. `--check` affiche un bloc « À comparer » (objectifs, critères, tâche, livrable, outils) : la personne le relit avant de valider, car la commande ne juge pas le sens.
+
+| Première ligne | Code | Sens |
+|---|---|---|
+| `PRET` | 0 | Cadrage contrôlable, accueil encore ouvert |
+| `CLOTURE` | 0 | Accueil clos |
+| `DEJA_CLOTURE` | 0 | Clôture déjà enregistrée, rien n'est modifié |
+| `A_COMPLETER` | 2 | Points à corriger, ou fichiers modifiés depuis la relecture |
+| `SANS_ACCUEIL` | 3 | Aucune clôture à faire |
+| `ERREUR` | 1 | Usage, accès, clôture concurrente ou interrompue à reprendre |
+
+Le code 0 ne suffit donc pas : seuls `CLOTURE` et `DEJA_CLOTURE` annoncent la fin. L'empreinte couvre `PROJECT.md`, `PROGRESS.md`, `TASKS.md` et les livrables liés dans la tâche active. Si l'un d'eux change, relancer `--check`, présenter la différence et redemander l'accord.
+
+**Après une interruption**, le verrou `.myprojectos/cloture.encours` peut rester en place. Relancer `--check` et suivre sa consigne : il répond `PRET` si l'accueil est encore ouvert, ou `ERREUR` avec la commande `--apply` à reprendre si la ligne Accueil est déjà retirée. Si le verrou désigne un processus actif ou une autre machine, attendre. Ne le supprimer à la main qu'après avoir vérifié que ce processus n'existe plus, ou quand le message le demande, après examen des fichiers avec la personne. Dans ce cas d'interruption, `--accueil` renvoie 1 si la ligne est retirée, et 0 avec un message si elle est encore là.
+
+Limites :
+
+- un assistant qui ignore à la fois la commande et le contrôle `--accueil` peut encore annoncer un succès erroné ;
+- l'empreinte prouve que les fichiers n'ont pas changé depuis la relecture, elle ne prouve aucun consentement ;
+- aucune garantie universelle : les contrôles portent sur la forme, pas sur l'exactitude du cadrage.
 
 ## Garde-fou Git destructif — `hook-pre-git.sh` (PreToolUse `Bash`, optionnel Code/Hybrid)
 

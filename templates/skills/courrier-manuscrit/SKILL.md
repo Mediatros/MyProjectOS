@@ -7,7 +7,7 @@ description: Rédiger un courrier ou une attestation au rendu manuscrit (police 
 
 Produire un courrier qui, imprimé, ressemble à une lettre écrite à la main au stylo bleu. Le flux est toujours en deux étapes séparées : le brouillon Markdown d'abord, le PDF ensuite, jamais les deux d'un coup.
 
-> Skill utilitaire MyProjectOS, sans compte ni secret. La police manuscrite n'est PAS fournie : elle est choisie et installée par l'utilisateur (voir `INSTALL.md`), puis référencée dans la section « Police » ci-dessous et dans `template.html`.
+> Skill utilitaire MyProjectOS, sans compte ni secret. La police manuscrite n'est PAS fournie : elle est choisie et installée par l'utilisateur (voir `INSTALL.md`), puis référencée dans les réglages du projet (voir « Police »).
 
 ## Étape 1 — Brouillon Markdown
 
@@ -25,7 +25,7 @@ Produire un courrier qui, imprimé, ressemble à une lettre écrite à la main a
 Déclencheurs : « régénère le PDF », « c'est complété », « génère la version PDF »... Le Markdown est la source de vérité : le relire intégralement avant de générer (il a pu être modifié à la main).
 
 1. S'il reste des champs `[entre crochets]`, le signaler et demander : soit l'utilisateur donne les valeurs, soit ces champs deviennent des lignes en pointillés à compléter au stylo (`<span class="blanc">&nbsp;</span>` dans le template).
-2. Construire le HTML à partir de `template.html` (dans le dossier de cette skill) : copier le template dans un dossier temporaire, y injecter les blocs du Markdown (expéditeur, titre, paragraphes, date, signature, pièces jointes). Le bloc de titre `# ...` et la citation `> Usage` du Markdown ne sont **pas** rendus dans le PDF.
+2. Construire le HTML à partir de `template.html` (dans le dossier de cette skill) : copier le template dans un dossier temporaire, y renseigner la police selon la section « Police », puis y injecter les blocs du Markdown (expéditeur, titre, paragraphes, date, signature, pièces jointes). Le bloc de titre `# ...` et la citation `> Usage` du Markdown ne sont **pas** rendus dans le PDF.
 3. **Interdictions absolues dans le rendu** :
    - aucun soulignage, nulle part : pas de `text-decoration: underline`, pas de `<u>`, y compris sur le titre du courrier (interdit sur un courrier manuscrit) ;
    - pas de gras ni d'italique (une lettre manuscrite est homogène) : les `**...**` du Markdown sont rendus en texte normal ;
@@ -38,8 +38,9 @@ Déclencheurs : « régénère le PDF », « c'est complété », « génère la
 
 ## Police
 
-- Renseignée à l'installation (voir `INSTALL.md`) : fichier `<CHEMIN_POLICE>`, nom de famille interne `<NOM_POLICE>`. Reporter ces deux valeurs ici et dans le `@font-face` de `template.html`.
-- Si le fichier est absent au moment de générer, le chercher (Mac : `ls ~/Library/Fonts` ; Linux : `fc-list | grep -i <nom>`) ; s'il est introuvable, demander à l'utilisateur. Ne jamais substituer une autre police sans son accord.
+- Lire la ligne `Police :` de `98_configuration/reglages/courrier-manuscrit.md`. Pour une ancienne installation, retrouver le choix déjà renseigné dans le modèle local et le faire confirmer si nécessaire.
+- Rechercher le fichier correspondant sur la machine de rendu (Mac, `ls ~/Library/Fonts`, Linux, `fc-list`). Si le choix ou le fichier manque, demander à l’utilisateur. Ne jamais substituer une autre police sans accord.
+- Dans la copie temporaire de `template.html`, remplacer chaque `<NOM_POLICE>` par le nom de famille interne, et `<CHEMIN_POLICE_ENCODE_URL>` par le chemin absolu encodé en URL (espaces en `%20`). Laisser le modèle source intact.
 - Vérifier la licence de la police choisie : beaucoup de polices manuscrites sont « Personal Use Only » (pas d'usage commercial sans accord).
 
 ## Mise en page de référence (reprise dans template.html)
