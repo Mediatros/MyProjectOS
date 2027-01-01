@@ -41,7 +41,7 @@ Pour un dossier peuplé avant installation, appliquer la [méthode 2](../docs/IN
 
 ### 7. Mise à jour de la méthode
 Déclencheur : « y a-t-il une mise à jour ? », avertissement de version du check.
-Action : détecter (`scripts/check-update.sh`), auditer (apports des versions, artefacts remplacés, contenu jamais touché), questions fermées de validation, appliquer (`--update-method`, sauvegarde dans `99_archive/`), vérifier et tracer (`check-project.sh` + entrée `CHG-`). Jamais d'application sans validation. Détail : `docs/versioning.md`.
+Action : détecter (`scripts/check-update.sh`), auditer (apports des versions, artefacts remplacés, contenu jamais touché), questions fermées de validation, appliquer depuis un terminal normal (`--update-method`, sauvegarde dans `99_archive/` ; refusé dans un bac à sable, l'assistant donne alors la commande à la personne), vérifier et tracer (`check-project.sh` + entrée `CHG-`). Jamais d'application sans validation. Détail : `docs/versioning.md`.
 
 ## Aiguillage Code : complet vs allégé
 

@@ -8,8 +8,22 @@
 #                                                  jusqu'à la prochaine version de la méthode
 #         check-project.sh --progres [chemin]      contrôle rapide de PROGRESS.md seul :
 #                                                  budget, lignes barrées, tâches closes citées
+#         check-project.sh --sources [chemin]       liste les sources de personnalisation
+#                                                   (lu par close-onboarding.sh)
 #         check-project.sh --progres-refus [chemin] consigne le refus de la compaction
 #                                                  jusqu'à la prochaine version de la méthode
+#         check-project.sh --refus <objet> [chemin] consigne un refus propre au projet
+#                                                  dans PROGRESS.md
+#         check-project.sh --fiches [chemin]        état des fiches, sans leur contenu
+#         check-project.sh --reglages [chemin]      règles enregistrées (contenu), liens
+#                                                  et refus, relus après vérification ;
+#                                                  consultation, ne modifie rien
+#         check-project.sh --sans-lien [chemin]     fiches reconnues sans lien dans
+#                                                  PROJECT.md (lu par close-onboarding.sh)
+#         check-project.sh --perimetre [chemin]     aucun fichier de la méthode ne sort
+#                                                  du projet (aucun contenu lu)
+# Aucun fichier n'est ouvert avant d'avoir vérifié que son chemin réel, liens
+# symboliques suivis, reste dans le projet (voir « dedans »).
 # Signale sans bloquer : fichiers sacrés manquants, extensions incomplètes,
 # PROGRESS périmé, placeholders non substitués, références DEC-/CHG- cassées.
 # POSIX sh. Aucune dépendance obligatoire (git facultatif).
@@ -26,7 +40,13 @@ case "${1:-}" in
     --socle) MODE=socle; shift ;;
     --socle-refus) MODE=refus; REFUS_CLE=alignement-socle-agent; shift ;;
     --progres) MODE=progres; shift ;;
+    --sources) MODE=sources; shift ;;
     --progres-refus) MODE=refus; REFUS_CLE=compaction-progres; shift ;;
+    --reglages) MODE=reglages; shift ;;
+    --fiches) MODE=fiches; shift ;;
+    --sans-lien) MODE=sanslien; shift ;;
+    --perimetre) MODE=perimetre; shift ;;
+    --refus) MODE=refusprojet; OBJET=${2:-}; shift; [ "$#" -eq 0 ] || shift ;;
 esac
 TARGET=${1:-.}
 STALE_DAYS=14
@@ -102,6 +122,52 @@ if [ ! -f "$TARGET/PROJECT.md" ]; then
     exit 1
 fi
 
+RACINE=$(CDPATH='' cd -P -- "$TARGET" && pwd -P) || exit 1
+# Vrai si le chemin, liens symboliques suivis (dossiers parents compris), reste
+# dans le projet. Ne lit aucun contenu. À appeler avant toute ouverture.
+dedans() {
+    _dp=$1
+    _dk=0
+    while [ -L "$_dp" ]; do
+        _dk=$((_dk + 1))
+        [ "$_dk" -le 20 ] || return 1
+        _dl=$(readlink "$_dp") || return 1
+        case "$_dl" in /*) _dp=$_dl ;; *) _dp=$(dirname -- "$_dp")/$_dl ;; esac
+    done
+    [ -d "$_dp" ] || _dp=$(dirname -- "$_dp")
+    _dr=$(CDPATH='' cd -P -- "$_dp" 2>/dev/null && pwd -P) || return 1
+    case "$_dr/" in "$RACINE"/*) return 0 ;; esac
+    return 1
+}
+# Présent (lien cassé compris) et sortant du projet.
+sortant() { { [ -e "$1" ] || [ -L "$1" ]; } && ! dedans "$1"; }
+
+# Les fichiers que la méthode ouvre par leur nom : un seul qui sort du projet
+# arrête tout, avant la première lecture.
+for _f in PROJECT.md PROGRESS.md CHANGELOG.md TASKS.md DECISIONS.md PREUVES.md ECHEANCES.md \
+    CORRESPONDANCES.md SUJETS.md AGENTS.md CLAUDE.md VERSION .myprojectos .myprojectos/preferences \
+    .myprojectos/manifest .myprojectos/secrets-allow .myprojectos/cloture.encours .myprojectos/maj.encours \
+    .myprojectos/accord .myprojectos/accord/connu \
+    .myprojectos/cloture.encours/etat docs docs/INDEX.md docs/kb_governance.md .claude/settings.json; do
+    if sortant "$TARGET/$_f"; then
+        echo "À vérifier — $_f sort du projet (lien symbolique). Son contenu n'a pas été lu. Le remplacer par un fichier du projet." >&2
+        exit 1
+    fi
+done
+[ "$MODE" != perimetre ] || exit 0
+
+# Une mise à jour ou une restauration non terminée : aucun diagnostic de
+# cohérence n'est possible, les fichiers de la méthode sont de deux versions.
+MAJ_INTERROMPUE=""
+if [ -e "$TARGET/.myprojectos/maj.encours" ]; then
+    _s=$(sed -n 's/^sauvegarde=//p' "$TARGET/.myprojectos/maj.encours")
+    if [ "$(sed -n 's/^etat=//p' "$TARGET/.myprojectos/maj.encours")" = restauration ]; then
+        MAJ_INTERROMPUE="restauration interrompue : projet incomplet. Terminer depuis un terminal normal : sh $_s/RESTAURATION.sh"
+    else
+        MAJ_INTERROMPUE="mise à jour interrompue : projet incomplet. Depuis un terminal normal : relancer --update-method, ou revenir à l'état d'avant par sh $_s/RESTAURATION.sh"
+    fi
+fi
+
 # Seule la ligne réservée sous « Travail en cours » fait foi. Aucune
 # déduction depuis des exemples, des outils absents ou le numéro de version.
 ACCUEIL_DOC="$TARGET/98_configuration/skills/my-project-os/accueil.md"
@@ -157,6 +223,44 @@ accueil_etat() {
         }' "$TARGET/PROGRESS.md"
 }
 
+# Fiche de personnalisation reconnue à son titre : lue à la demande seulement.
+# Un fichier homonyme au contenu différent reste un document du projet.
+fiche_reconnue() {
+    case "$1" in
+        01_context/preferences.md) _titre="# Préférences de dialogue" ;;
+        01_context/contexte.md) _titre="# Contexte du projet" ;;
+        01_context/style-ecriture.md) _titre="# Style d’écriture" ;;
+        01_context/identite-visuelle.md) _titre="# Identité visuelle" ;;
+        *) return 1 ;;
+    esac
+    dedans "$TARGET/$1" || return 1
+    # L'apostrophe droite d'un titre saisi à la main vaut l'apostrophe courbe.
+    [ "$(head -n 1 "$TARGET/$1" 2>/dev/null | tr -d '\r' | sed "s/'/’/g; s/[[:space:]]*$//")" = "$_titre" ]
+}
+
+# Cibles des liens Markdown locaux d'un fichier, hors blocs de code. Second
+# argument : se limiter à la section « ## Titre ».
+liens_locaux() {
+    awk -v titre="${2:-}" '
+        { sub(/\r$/, "") }
+        /^ *(```|~~~)/ { d = substr($1, 1, 3); if (!code) code = d; else if (code == d) code = ""; next }
+        code { next }
+        /^## / { t = $0; sub(/^## /, "", t); sub(/[[:space:]]+$/, "", t); dans = (t == titre) }
+        titre != "" && !dans { next }
+        {
+            s = $0
+            while ((i = index(s, "](")) > 0) {
+                s = substr(s, i + 2)
+                j = index(s, ")")
+                if (!j) break
+                c = substr(s, 1, j - 1)
+                gsub(/^<|>$/, "", c); sub(/#.*$/, "", c); gsub(/%20/, " ", c)
+                if (c != "" && c !~ /^[A-Za-z][A-Za-z0-9+.-]*:/) print c
+                s = substr(s, j + 1)
+            }
+        }' "$1"
+}
+
 # En adoption, les documents déjà présents sont des sources : les nommer pour que
 # l'assistant les lise au lieu de repartir de zéro. Fichiers de la méthode exclus.
 documents_existants() {
@@ -165,7 +269,9 @@ documents_existants() {
         \( -iname '*.md' -o -iname '*.txt' -o -iname '*.pdf' -o -iname '*.docx' -o -iname '*.odt' -o -iname '*.eml' \) -print 2>/dev/null |
         sed 's#^\./##' |
         grep -Ev '^(PROJECT|PROGRESS|CHANGELOG|TASKS|DECISIONS|AGENTS|CLAUDE|PREUVES|ECHEANCES|CORRESPONDANCES|SUJETS|CONSTITUTION|STACK_VALIDATION|ARCHITECTURE|SPECS|TEST_PLAN|IMPACT_ANALYSIS|RELEASE)\.md$|^docs/(INDEX|kb_governance)\.md$' |
-        LC_ALL=C sort)
+        while IFS= read -r _doc; do
+            fiche_reconnue "$_doc" || printf '%s\n' "$_doc"
+        done | LC_ALL=C sort)
     [ -n "$_docs" ] || return 0
     echo
     echo "Pour l'assistant — documents déjà présents, à lire avant la prochaine question (dire ce qu'on y a trouvé) :"
@@ -174,7 +280,163 @@ documents_existants() {
     [ "$_n" -le 20 ] || echo "- et $((_n - 20)) autre(s) document(s)"
 }
 
+# Fiches reconnues qu'aucun lien de la section dédiée ne désigne.
+sans_lien() {
+    _decl=$(liens_locaux "$TARGET/PROJECT.md" "Références de personnalisation" | sed 's#^\./##')
+    for _sf in preferences contexte style-ecriture identite-visuelle; do
+        fiche_reconnue "01_context/$_sf.md" || continue
+        printf '%s\n' "$_decl" | grep -Fqx "01_context/$_sf.md" || echo "01_context/$_sf.md"
+    done
+}
+lien_attendu() {
+    case "$1" in
+        */preferences.md) echo "- [Préférences de dialogue]($1)" ;;
+        */contexte.md) echo "- [Contexte du projet]($1)" ;;
+        */identite-visuelle.md) echo "- [Identité visuelle]($1)" ;;
+        *) echo "- [Style d’écriture]($1)" ;;
+    esac
+}
+
+# Sources de personnalisation à couvrir par la clôture : fiches reconnues (ou
+# sortantes, cassées, illisibles, pour le signaler sans les lire) et liens directs
+# de la section dédiée.
+if [ "$MODE" = sources ]; then
+    if sortant "$TARGET/01_context"; then
+        echo "01_context"
+    else
+        for _f in preferences contexte style-ecriture identite-visuelle; do
+            _f="01_context/$_f.md"
+            if sortant "$TARGET/$_f" || { [ -L "$TARGET/$_f" ] && [ ! -e "$TARGET/$_f" ]; } \
+                || fiche_reconnue "$_f" || { [ -e "$TARGET/$_f" ] && [ ! -r "$TARGET/$_f" ]; }; then
+                echo "$_f"
+            fi
+        done
+    fi
+    liens_locaux "$TARGET/PROJECT.md" "Références de personnalisation"
+    exit 0
+fi
+
+if [ "$MODE" = sanslien ]; then
+    sans_lien
+    exit 0
+fi
+
+# Relecture de ce qui est réellement enregistré : après une écriture, pour
+# « mes réglages » et avant une pause.
+if [ "$MODE" = reglages ] || [ "$MODE" = fiches ]; then
+    if [ "$MODE" = fiches ]; then echo "Fiches de personnalisation (sans leur contenu) :"
+    else echo "Réglages enregistrés (consultation seule, le projet n'est pas modifié ; rien hors du projet n'est ouvert) :"; fi
+    _manquants=$(sans_lien)
+    for _f in preferences contexte style-ecriture identite-visuelle; do
+        _f="01_context/$_f.md"
+        if sortant "$TARGET/01_context" || sortant "$TARGET/$_f"; then
+            echo "Hors du projet, ni lu ni appliqué : $_f"
+        elif fiche_reconnue "$_f"; then
+            if printf '%s\n' "$_manquants" | grep -Fqx "$_f"; then
+                echo "Fiche appliquée : $_f — LIEN ABSENT sous « Références de personnalisation » de PROJECT.md, à ajouter : $(lien_attendu "$_f")"
+            else
+                echo "Fiche appliquée : $_f — lien présent"
+            fi
+            if [ "$MODE" != fiches ]; then
+                case "$_f" in
+                    */preferences.md|*/style-ecriture.md)
+                        if [ -f "$REPO/scripts/accord.sh" ]; then
+                            while IFS= read -r _l; do
+                                case "$_l" in
+                                    'Mis à jour le '*) printf '  | %s\n' "$_l" ;;
+                                    *) if _x=$(printf '%s\n' "$_l" | sh "$REPO/scripts/accord.sh" filtrer); then printf '  | %s\n' "$_l"
+                                       else echo "  | (ligne masquée, $(printf '%s\n' "$_x" | sed -n 's/^Écarté (valeurs non reproduites) : //p') : donnée exclue, à retirer après accord)"; fi ;;
+                                esac
+                            done < "$TARGET/$_f"
+                        else sed 's/^/  | /' "$TARGET/$_f"; fi ;;
+                    *) sed 's/^/  | /' "$TARGET/$_f" ;;
+                esac
+            fi
+            if [ "$MODE" != fiches ] && [ "$_f" = 01_context/identite-visuelle.md ]; then
+                liens_locaux "$TARGET/$_f" | while IFS= read -r _c; do
+                    case "$_c" in
+                        /*) echo "Ressource INDISPONIBLE (chemin absolu) : $_c" ;;
+                        *) { dedans "$TARGET/01_context/$_c" && [ -f "$TARGET/01_context/$_c" ] && [ -r "$TARGET/01_context/$_c" ] && [ -s "$TARGET/01_context/$_c" ]; } ||
+                            echo "Ressource INDISPONIBLE (absente, illisible ou hors du projet) : $_c" ;;
+                    esac
+                done
+            fi
+        elif [ -e "$TARGET/$_f" ]; then
+            echo "Document non reconnu comme fiche, non appliqué : $_f"
+        fi
+    done
+    [ "$MODE" != fiches ] || exit 0
+    liens_locaux "$TARGET/PROJECT.md" "Références de personnalisation" |
+        grep -Ev '(^|/)01_context/(preferences|contexte|style-ecriture|identite-visuelle)\.md$' |
+        while IFS= read -r _c; do
+            if dedans "$TARGET/$_c" && [ -s "$TARGET/$_c" ]; then echo "Référence désignée : $_c"
+            else echo "Référence désignée : $_c (INDISPONIBLE : absente, vide ou hors du projet)"
+            fi
+        done
+    echo "Refus propres au projet (PROGRESS.md) :"
+    _r=""
+    [ -f "$TARGET/PROGRESS.md" ] && _r=$(grep -E '^[[:space:]]*[-*]? *Refus[[:space:]]*:' "$TARGET/PROGRESS.md")
+    printf '%s\n' "${_r:-  aucun}"
+    echo "Refus techniques liés à la version (.myprojectos/preferences) :"
+    _r=$(grep -v '^#' "$TARGET/.myprojectos/preferences" 2>/dev/null)
+    printf '%s\n' "${_r:-  aucun}"
+    exit 0
+fi
+
+# Un refus propre au projet s'écrit toujours sous la même forme, au même endroit.
+if [ "$MODE" = refusprojet ]; then
+    case "$OBJET" in
+        *'
+'*|'') echo "Usage : check-project.sh --refus \"<objet du refus>\" [chemin]" >&2; exit 1 ;;
+    esac
+    # Une seule écriture pour le complément, celle que la mise à jour relit.
+    case "$OBJET" in
+        *[Cc]ompl*AGENTS*|*[Ff]ragment*AGENTS*|*AGENTS*compl[eé]ment*) OBJET="compléter AGENTS.md" ;;
+    esac
+    _ligne="- Refus : $OBJET pour ce projet."
+    [ -f "$TARGET/PROGRESS.md" ] || { echo "PROGRESS.md manquant : rien n'a été écrit." >&2; exit 1; }
+    if grep -Fqx -- "$_ligne" "$TARGET/PROGRESS.md"; then
+        echo "Déjà consigné : $_ligne"
+        exit 0
+    fi
+    # Un refus est un texte libre : préparé dans la copie de travail, montré, puis
+    # écrit après accord. Rien n'est consigné ici (DEC-0067).
+    _src="$TARGET/PROGRESS.md"; _np="$TARGET/PROGRESS.md.refus.$$"; _attente=0
+    if [ -f "$TARGET/scripts/accord.sh" ]; then
+        (cd "$TARGET" && sh scripts/accord.sh preparer PROGRESS.md) >/dev/null || { echo "Copie de travail impossible : rien n'a été écrit." >&2; exit 1; }
+        _src="$TARGET/.myprojectos/accord/brouillon/PROGRESS.md"; _np="$_src.refus.$$"; _attente=1
+        if grep -Fqx -- "$_ligne" "$_src"; then echo "Déjà préparé, à montrer : $_ligne"; exit 0; fi
+    fi
+    cp -p "$_src" "$_np" || exit 1
+    if LIGNE=$_ligne JOUR=$(date +%F) awk '
+        NR == 1 && $0 == "---" { fm = 1; print; next }
+        fm && $0 == "---" { fm = 0; print; next }
+        fm && /^derniere_maj:/ { print "derniere_maj: " ENVIRON["JOUR"]; next }
+        attente && /^[[:space:]]*$/ { print; print ENVIRON["LIGNE"]; attente = 0; fait = 1; next }
+        attente { print ""; print ENVIRON["LIGNE"]; attente = 0; fait = 1 }
+        { print }
+        !fait && /^## Contraintes importantes/ { attente = 1 }
+        END { if (attente) { print ""; print ENVIRON["LIGNE"]; fait = 1 } exit !fait }
+    ' "$_src" > "$_np"; then
+        mv "$_np" "$_src" || exit 1
+        if [ "$_attente" -eq 1 ]; then
+            echo "Pas encore consigné : $_ligne"
+            echo "Suite : sh scripts/accord.sh montrer, recopier tout le bloc, attendre l'accord, puis appliquer."
+        else
+            echo "Consigné dans PROGRESS.md, « Contraintes importantes » : $_ligne"
+        fi
+        exit 0
+    fi
+    rm -f "$_np"
+    echo "Rubrique « Contraintes importantes » absente de PROGRESS.md : rien n'a été écrit." >&2
+    exit 1
+fi
+
 if [ "$MODE" = accueil ]; then
+    if [ -n "$MAJ_INTERROMPUE" ]; then
+        echo "À vérifier — $MAJ_INTERROMPUE" >&2
+        exit 1
+    fi
     if [ ! -f "$TARGET/PROGRESS.md" ]; then
         echo "À vérifier — PROGRESS.md manquant. Examiner le dossier avant tout cadrage." >&2
         exit 1
@@ -205,6 +467,10 @@ if [ "$MODE" = accueil ]; then
         structure) echo "À vérifier — rubrique Travail en cours absente ou en double dans PROGRESS.md. Vérifier la structure avant de conclure." >&2; exit 1 ;;
         conflit) echo "À vérifier — ligne Accueil invalide ou en double dans PROGRESS.md." >&2; exit 1 ;;
     esac
+    if sortant "$ACCUEIL_DOC"; then
+        echo "À vérifier — accueil.md sort du projet (lien symbolique)." >&2
+        exit 1
+    fi
     if [ ! -s "$ACCUEIL_DOC" ]; then
         echo "À vérifier — accueil.md absent du dossier de la skill my-project-os." >&2
         exit 1
@@ -222,6 +488,7 @@ if [ "$MODE" = accueil ]; then
                 exit 1
             }
             printf 'À choisir — %s\n%s\n' "${_origine% | à choisir}" "$_choix"
+            echo "Pour l'assistant — dès que le parcours est choisi, l'enregistrer : sh scripts/close-onboarding.sh --pause \"prochain point\" --parcours rapide . (ou --parcours guidé)."
             case "$_origine" in adoption*) documents_existants ;; esac ;;
         reprise\ *)
             echo "En cours — ${_etat#reprise }"
@@ -229,6 +496,28 @@ if [ "$MODE" = accueil ]; then
                 echo "Clôture interrompue à terminer : sh scripts/close-onboarding.sh --check ."
             elif grep -q '^# close-onboarding.sh — vérifie le cadrage' "$REPO/scripts/close-onboarding.sh" 2>/dev/null; then
                 echo "L'accueil reste ouvert : le cadrage n'est pas clos tant que close-onboarding.sh n'a pas répondu CLOTURE."
+            fi
+            _note=${_etat##*|}
+            # Une phrase qui reporte ou refuse un réglage ne rouvre pas le sujet.
+            # Un choix à faire l'emporte sur « plus tard » : il reste ouvert.
+            if printf '%s\n' "$_note" | awk '{ gsub(/\. +/, ".\n"); print }' |
+                grep -Ei 'personnalisation|style|préférences|contexte|variantes' |
+                awk 'tolower($0) ~ /choisir|trancher|variantes/ || tolower($0) !~ /report|refus|plus tard/ { n = 1 } END { exit !n }' &&
+                [ -f "$TARGET/98_configuration/skills/my-project-os/personnalisation.md" ]; then
+                echo "Guide à lire avant de répondre : 98_configuration/skills/my-project-os/personnalisation.md (reconstruire les propositions depuis le brouillon enregistré)."
+            fi
+            {
+                printf '%s\n' "$_note" | liens_locaux -
+                [ ! -f "$TARGET/scripts/accord.sh" ] || printf '%s\n' "$_note" | (cd "$TARGET" && sh scripts/accord.sh citer)
+            } | awk '!vu[$0]++' | while IFS= read -r _c; do
+                if dedans "$TARGET/$_c" && [ -f "$TARGET/$_c" ]; then
+                    echo "À relire pour reprendre : $_c"
+                else
+                    echo "À vérifier : le point de reprise désigne un fichier absent ou hors du projet."
+                fi
+            done
+            if printf '%s\n' "$_note" | grep -Eqi 'choisir|à trancher|variantes'; then
+                echo "Choix encore ouvert : la personne n'a rien choisi. Reposer la question, n'inscrire ni décision ni tâche à partir d'une recommandation."
             fi
             case "$_etat" in reprise\ adoption*) documents_existants ;; esac ;;
     esac
@@ -241,12 +530,23 @@ fi
 # version, la proposition revient.
 PREFS="$TARGET/.myprojectos/preferences"
 CUR=$(head -n 1 "$TARGET/VERSION" 2>/dev/null | tr -d '[:space:]')
+# Un VERSION propre au projet n'est pas au manifest : la version installée y figure.
+if [ -f "$TARGET/.myprojectos/manifest" ] && ! grep -Fxq VERSION "$TARGET/.myprojectos/manifest"; then
+    CUR=$(sed -n 's/^version=//p' "$TARGET/.myprojectos/manifest" | head -n 1 | tr -d '[:space:]')
+fi
 SOCLE_VER=$CUR
 # Projet ancien sans VERSION : dater uniquement le refus avec la méthode utilisée.
 if [ -z "$SOCLE_VER" ]; then
     SOCLE_VER=$(head -n 1 "$REPO/VERSION" 2>/dev/null | tr -d '[:space:]')
 fi
 if [ "$MODE" = refus ]; then
+    # Rien à refuser sur une paire conforme : répondre « consigné » ferait croire
+    # que la proposition en cours (souvent le complément) est écartée.
+    if [ "$REFUS_CLE" = alignement-socle-agent ] && sh "$0" --socle "$TARGET" >/dev/null 2>&1; then
+        echo "REFUS NON CONSIGNÉ : la paire AGENTS.md + CLAUDE.md est conforme, aucun alignement n'est proposé." >&2
+        echo "Pour écarter le complément d'AGENTS.md : sh scripts/check-project.sh --refus \"compléter AGENTS.md\" ." >&2
+        exit 1
+    fi
     mkdir -p "$TARGET/.myprojectos"
     {
         printf '%s\n' "# Préférences sur les propositions de l'assistant MyProjectOS : <clé>=<version de la méthode au refus>."
@@ -258,7 +558,9 @@ if [ "$MODE" = refus ]; then
         echo "Refus consigné ($REFUS_CLE=$SOCLE_VER dans .myprojectos/preferences) : l'assistant ne reproposera plus la compaction de PROGRESS.md avant la prochaine mise à jour de la méthode."
     else
         echo "Refus consigné ($REFUS_CLE=$SOCLE_VER dans .myprojectos/preferences) : l'assistant ne reproposera plus l'alignement de la paire avant la prochaine mise à jour de la méthode."
+        echo "Il ne couvre pas le complément d'AGENTS.md : sh scripts/check-project.sh --refus \"compléter AGENTS.md\" ."
     fi
+    echo "Cette clé ne couvre que cette option. Tout autre refus (synchronisation, outil) s'écrit « Refus : … » sous « Contraintes importantes » de PROGRESS.md."
     exit 0
 fi
 
@@ -359,6 +661,7 @@ fi
 # au rituel de reprise par la skill assistant.
 if [ "$MODE" = complet ]; then
 echo "Version de la méthode :"
+[ -z "$MAJ_INTERROMPUE" ] || fail "$MAJ_INTERROMPUE"
 PRJ=$(sed -n 's/^version_methode:[[:space:]]*//p' "$TARGET/PROJECT.md" | head -n 1 | tr -d '[:space:]')
 if [ -z "$CUR" ]; then
     warn "version installée introuvable ($TARGET/VERSION absent ou vide)"
@@ -366,7 +669,7 @@ elif [ -z "$PRJ" ] || [ "$PRJ" = "<VERSION>" ]; then
     warn "projet sans empreinte de version (créé avant le versionnement) ; version courante v$CUR"
 else
     case "$(ver_cmp "$PRJ" "$CUR")" in
-        eq) ok "empreinte cohérente : projet installé en v$PRJ (contrôle local ; pour savoir si une version plus récente est publiée : sh scripts/check-update.sh)" ;;
+        eq) [ -n "$MAJ_INTERROMPUE" ] || ok "empreinte cohérente : projet installé en v$PRJ (contrôle local ; pour savoir si une version plus récente est publiée : sh scripts/check-update.sh)" ;;
         lt) warn "PROJECT.md déclare v$PRJ mais les artefacts installés sont en v$CUR : mise à jour à moitié appliquée, relancer --update-method" ;;
         gt) warn "PROJECT.md déclare v$PRJ, plus récent que les artefacts installés (v$CUR) : mise à jour à moitié appliquée, relancer --update-method" ;;
     esac
@@ -406,6 +709,13 @@ for _d in $_socle_dirs; do
     _rel=${_d#"$TARGET"}; _rel=${_rel#/}
     _lbl=${_rel:-racine}
     _a="$_d/AGENTS.md"; _c="$_d/CLAUDE.md"
+    if sortant "$_a" || sortant "$_c"; then
+        warn "$_lbl : AGENTS.md ou CLAUDE.md sort du projet (lien symbolique), non lu"
+        _socle_issue=1
+        IFS='
+'
+        continue
+    fi
     if [ ! -f "$_a" ] && [ ! -f "$_c" ]; then
         warn "$_lbl : aucune instruction d'agent (ni AGENTS.md ni CLAUDE.md) : poser la paire depuis templates/core/"
         _socle_issue=1
@@ -557,6 +867,11 @@ for _sd in "$TARGET"/02_*/S[0-9][0-9]_*/; do
     esac
     _subj_ids="$_subj_ids $_sid"
     _sp="${_sd}PROGRESS.md"
+    if ! dedans "${_sd%/}" || sortant "$_sp"; then
+        warn "$_srel/ : sort du projet (lien symbolique), non lu"
+        _subj_issue=1
+        continue
+    fi
     if [ ! -f "$_sp" ]; then
         warn "$_srel/ sans PROGRESS.md : poser le gabarit (sh scripts/sujet.sh new, ou templates/extensions/life/02_sujets/). Exigé pour mettre à jour la méthode (DEC-0058)"
         _subj_issue=1
@@ -600,7 +915,7 @@ for _sd in "$TARGET"/02_*/S[0-9][0-9]_*/; do
         fi
     done
     _idx="$_subj_dir/INDEX.md"
-    if [ -f "$_idx" ]; then
+    if [ -f "$_idx" ] && dedans "$_idx"; then
         if ! grep -q "^| \`${_sid}_" "$_idx" 2>/dev/null; then
             warn "${_idx#"$TARGET"/} : aucune ligne pour $_sid (objet du sujet manquant dans la carte)"
             _subj_issue=1
@@ -612,7 +927,10 @@ for _sd in "$TARGET"/02_*/S[0-9][0-9]_*/; do
 done
 if [ "$_subj_seen" -eq 1 ]; then
     _idx="$_subj_dir/INDEX.md"
-    if [ ! -f "$_idx" ]; then
+    if sortant "$_idx"; then
+        warn "${_idx#"$TARGET"/} sort du projet (lien symbolique), non lu"
+        _subj_issue=1
+    elif [ ! -f "$_idx" ]; then
         warn "${_subj_dir#"$TARGET"/}/INDEX.md absent : la carte des sujets (objet de chacun) manque (gabarit templates/extensions/life/02_sujets/INDEX.md)"
         _subj_issue=1
     else
@@ -699,6 +1017,57 @@ if [ -f "$TARGET/PROGRESS.md" ]; then
         manque\ *) warn "PROGRESS.md : rubriques du gabarit absentes, vérifier la conservation du suivi — ${_structure#manque }" ;;
     esac
 fi
+
+# --- 3ter. Références de personnalisation --------------------------------------
+# Les fiches sont facultatives : leur absence ne se signale jamais. Seul un lien
+# qui les désigne et ne mène à aucun fichier du projet est signalé, sans afficher de contenu ni
+# de chemin libre (il peut nommer une personne). Un refus ne porte pas de lien.
+_perso_casses=""
+noter_lien() {
+    case " $_perso_casses " in *" $1 "*) ;; *) _perso_casses="$_perso_casses $1" ;; esac
+}
+# Vrai si le lien mène à un fichier non vide situé dans le projet : une fiche ne
+# se partage pas entre projets.
+fichier_du_projet() {
+    dedans "$1" && [ -f "$1" ] && [ -s "$1" ]
+}
+controle_liens_perso() {
+    # controle_liens_perso <fichier relatif> <section|""> <tous|fiches>
+    [ -f "$TARGET/$1" ] && dedans "$TARGET/$1" || return 0
+    _base=$(dirname -- "$TARGET/$1")
+    _liens=$(liens_locaux "$TARGET/$1" "$2")
+    while IFS= read -r _c; do
+        [ -n "$_c" ] || continue
+        _canon=""
+        case "${_c##*/}" in
+            preferences.md|contexte.md|style-ecriture.md|identite-visuelle.md)
+                case "$_c" in
+                    *01_context/*) _canon=${_c##*/} ;;
+                    */*) ;;
+                    *) case "$1" in 01_context/*) _canon=$_c ;; esac ;;
+                esac ;;
+        esac
+        [ "$3" = tous ] || [ -n "$_canon" ] || continue
+        case "$_c" in
+            /*) noter_lien "$1(lien-absolu)" ;;
+            *) fichier_du_projet "$_base/$_c" || noter_lien "$1${_canon:+($_canon)}" ;;
+        esac
+    done <<EOF_LIENS
+$_liens
+EOF_LIENS
+}
+controle_liens_perso PROJECT.md "Références de personnalisation" tous
+controle_liens_perso PROJECT.md "" fiches
+controle_liens_perso PROGRESS.md "" fiches
+for _f in preferences contexte style-ecriture identite-visuelle; do
+    fiche_reconnue "01_context/$_f.md" && controle_liens_perso "01_context/$_f.md" "" tous
+done
+for _l in $_perso_casses; do
+    warn "référence de personnalisation introuvable ou hors du projet, dans ${_l} : rétablir la source ou retirer le lien"
+done
+for _l in $(sans_lien); do
+    warn "$_l appliquée sans lien sous « Références de personnalisation » de PROJECT.md, à ajouter : $(lien_attendu "$_l")"
+done
 
 # --- 4. Placeholders résiduels -----------------------------------------------
 echo "Substitution des gabarits :"
@@ -793,7 +1162,7 @@ fi
 echo "Taille des fichiers de contexte agent (limite Hermès) :"
 HERMES_MAX_CHARS=20000
 for f in AGENTS.md CLAUDE.md .hermes.md SOUL.md .cursorrules; do
-    [ -f "$TARGET/$f" ] || continue
+    [ -f "$TARGET/$f" ] && dedans "$TARGET/$f" || continue
     _size=$(wc -c < "$TARGET/$f" | tr -d ' ')
     if [ "$_size" -gt "$HERMES_MAX_CHARS" ]; then
         warn "$f : $_size caractères (> $HERMES_MAX_CHARS) : Hermès Agent le tronque par défaut (context_file_max_chars)"
@@ -867,7 +1236,7 @@ EOF_KBSJ
         _kb_issue=1
     fi
     for _f in "$TARGET/docs/01_global"/*.md; do
-        [ -f "$_f" ] || continue
+        [ -f "$_f" ] && dedans "$_f" || continue
         _n=$(wc -l < "$_f" | tr -d ' ')
         if [ "$_n" -gt 200 ]; then
             warn "${_f#"$TARGET"/} : $_n lignes (> 200) : envisager de scinder vers le niveau 2"
@@ -875,7 +1244,7 @@ EOF_KBSJ
         fi
     done
     for _f in "$TARGET/docs/02_domains"/*.md "$TARGET/docs/02_domains"/*/*.md; do
-        [ -f "$_f" ] || continue
+        [ -f "$_f" ] && dedans "$_f" || continue
         _n=$(wc -l < "$_f" | tr -d ' ')
         if [ "$_n" -gt 300 ]; then
             warn "${_f#"$TARGET"/} : $_n lignes (> 300) : envisager de scinder vers le niveau 3"
@@ -959,6 +1328,11 @@ if [ -d "$TARGET/.claude/skills" ] || [ -d "$TARGET/.agents/skills" ] || [ -d "$
         warn "accueil.md absent ou vide dans la skill my-project-os malgré le manifest. Vérifier la copie de la méthode."
         _skill_issue=1
     fi
+    if grep -Fqx '98_configuration/skills/my-project-os/personnalisation.md' "$TARGET/.myprojectos/manifest" 2>/dev/null \
+        && [ ! -s "$TARGET/98_configuration/skills/my-project-os/personnalisation.md" ]; then
+        warn "personnalisation.md absent ou vide dans la skill my-project-os malgré le manifest. Vérifier la copie de la méthode."
+        _skill_issue=1
+    fi
     for _agentdir in .claude/skills .agents/skills; do
         [ -d "$TARGET/$_agentdir" ] || continue
         for _link in "$TARGET/$_agentdir"/*; do
@@ -1005,7 +1379,7 @@ if [ -d "$TARGET/RETEX" ]; then
     _retex_issue=0
     _retex_seen=0
     for _retex in "$TARGET"/RETEX/*.md; do
-        [ -f "$_retex" ] || continue
+        [ -f "$_retex" ] && dedans "$_retex" || continue
         _retex_seen=1
         _retex_name=$(basename -- "$_retex")
         # Statut déclaré sur les 10 premières lignes, sous la forme « Statut : <valeur> ».
@@ -1109,6 +1483,23 @@ for ev in s.get("hooks",{}).values():
                     && ok "garde-fou Git destructif installé (Code/Hybrid)" \
                     || warn "projet $TYPE sans garde-fou Git destructif (hook-pre-git.sh) — prévu depuis la version qui l'introduit"
                 ;;
+        esac
+    fi
+    # La garde des écritures ne protège que si hook-pre-write couvre Edit et Bash.
+    if [ -f "$TARGET/scripts/accord.sh" ] && [ -f "$_settings" ]; then
+        _m=""
+        if python3 -c 'import json' >/dev/null 2>&1; then
+            _m=$(python3 -c '
+import json,sys
+with open(sys.argv[1]) as f: s=json.load(f)
+print(" ".join(g.get("matcher","") for g in s.get("hooks",{}).get("PreToolUse",[]) if any("hook-pre-write" in h.get("command","") for h in g.get("hooks",[]))))
+' "$_settings" 2>/dev/null)
+        elif jq -n 1 >/dev/null 2>&1; then
+            _m=$(jq -r '.hooks.PreToolUse[]? | select(any(.hooks[]?; .command | contains("hook-pre-write"))) | .matcher' "$_settings" 2>/dev/null | tr '\n' ' ')
+        fi
+        case "$_m" in
+            *'*'*|*Edit*Bash*|*Bash*Edit*) ;;
+            *) warn "garde des écritures incomplète : hook-pre-write doit couvrir « Write|Edit|MultiEdit|Bash » dans .claude/settings.json (python3 ou jq requis pour le vérifier)"; _hooks_issue=1 ;;
         esac
     fi
     [ "$_hooks_issue" -eq 0 ] && [ -n "$_wired" ] && ok "inventaire cohérent entre settings.json et .claude/hooks/"

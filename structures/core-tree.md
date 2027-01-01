@@ -52,7 +52,7 @@ Dossiers éligibles : les zones de travail — `02_sujets/Sxx_…/` (Life), `05_
 | Dossier | Rôle | Règle |
 |---|---|---|
 | `00_inbox/` | Tout ce qui arrive et n'est pas encore classé | Doit se vider : on classe régulièrement |
-| `01_context/` | Contexte stable, documents de référence du projet | Bouge peu |
+| `01_context/` | Contexte stable, documents de référence du projet. Peut porter les fiches facultatives `preferences.md`, `contexte.md`, `style-ecriture.md`, `identite-visuelle.md`, créées à l'usage et sur accord (guide `personnalisation.md` de `my-project-os`) | Bouge peu |
 | `02_work/` | Notes et fichiers du travail en cours | Cœur de l'activité ; Life/Hybrid peuvent le redéfinir en `02_sujets/` (organisation par sujets), voir `structures/life-tree.md` (DEC-0032) |
 | `03_documents/` | Documents sources (PDF, emails, pièces jointes) | Préfixe date `YYYY-MM-DD` |
 | `04_deliverables/` | Livrables finaux destinés à sortir du projet | Versions abouties |

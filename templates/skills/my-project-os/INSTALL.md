@@ -5,7 +5,7 @@
 
 ## Installation par agent
 
-Posée par `init-project.sh` (création, `--into-existing`, `--update-method`) : la source est copiée dans `98_configuration/skills/my-project-os/` avec `SKILL.md` et `accueil.md`, puis un lien symbolique relatif est posé pour chaque agent à mécanisme de découverte par dossier. Aucune installation manuelle n'est nécessaire.
+Posée par `init-project.sh` (création, `--into-existing`, `--update-method`) : la source est copiée dans `98_configuration/skills/my-project-os/` avec `SKILL.md`, `accueil.md` et `personnalisation.md` (l’aperçu visuel s’appuie sur `scripts/apercu-document.sh` et la garde des écritures sur `scripts/accord.sh`, posés par le même script), puis un lien symbolique relatif est posé pour chaque agent à mécanisme de découverte par dossier. Aucune installation manuelle n'est nécessaire.
 
 ### Claude Code
 
@@ -43,8 +43,9 @@ Dans le dossier installé, `sh scripts/check-project.sh --accueil .` affiche le 
 
 ```sh
 test -s <projet>/98_configuration/skills/my-project-os/accueil.md
+test -s <projet>/98_configuration/skills/my-project-os/personnalisation.md
 test -L <projet>/.claude/skills/my-project-os && ls -L <projet>/.claude/skills/my-project-os/SKILL.md
 test -L <projet>/.agents/skills/my-project-os && ls -L <projet>/.agents/skills/my-project-os/SKILL.md
 ```
 
-Une commande en échec signale un lien cassé ou absent (source déplacée, non préservée par l'outil de transfert utilisé, ou projet pas encore migré) : relancer `init-project.sh --update-method` plutôt que recréer le lien à la main.
+Une commande en échec signale un lien cassé ou absent (source déplacée, non préservée par l'outil de transfert utilisé, ou projet pas encore migré) : relancer `init-project.sh --update-method` (terminal normal, pas dans un bac à sable) plutôt que recréer le lien à la main.

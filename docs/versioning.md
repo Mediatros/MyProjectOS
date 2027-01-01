@@ -97,18 +97,28 @@ Historique : jusqu'à la v0.20.0, aucun de ces deux mécanismes n'était branch�
 
 ## Le manifest des artefacts méthode
 
-`init-project.sh` pose `.myprojectos/manifest` dans chaque projet : la liste des fichiers qui appartiennent à la **méthode** (hooks, skill, `check-project.sh`, `check-update.sh`, `check-secrets.sh`, `check-iteration.sh`, `close-onboarding.sh`, `sync-progress.sh`, `sujet.sh`, `VERSION`) avec la version d'origine. Le câblage des hooks dans `.claude/settings.json` est hors manifest mais refait par `--update-method` (fusion sans écrasement) : un hook ajouté par une version est câblé sur le projet existant. Cette frontière est déterministe : une mise à jour ne remplace que les fichiers du manifest, jamais le contenu du projet (fichiers sacrés, documents, code).
+`init-project.sh` pose `.myprojectos/manifest` dans chaque projet : la liste des fichiers qui appartiennent à la **méthode** (hooks, skill, `check-project.sh`, `check-update.sh`, `check-secrets.sh`, `check-iteration.sh`, `close-onboarding.sh`, `sync-progress.sh`, `sujet.sh`, `apercu-document.sh`, `VERSION`, et `hook-pre-git.sh` là où il est posé) avec la version d'origine. Le câblage des hooks dans `.claude/settings.json` est hors manifest mais refait par `--update-method` (fusion sans écrasement) : un hook ajouté par une version est câblé sur le projet existant. Cette frontière est déterministe : une mise à jour ne remplace que les fichiers du manifest, jamais le contenu du projet (fichiers sacrés, documents, code).
 
-La skill assistant comprend deux artefacts suivis dans `98_configuration/skills/my-project-os/` — `SKILL.md` et son guide `accueil.md`. La mise à jour sauvegarde les fichiers existants puis installe les deux. Elle laisse intact le point de reprise de l’entretien dans `PROGRESS.md`. Un projet existant reçoit le guide sans relance automatique. En revanche, les deux liens symboliques qui l'offrent à Claude Code (`.claude/skills/my-project-os`) et à Codex (`.agents/skills/my-project-os`) sont **hors manifest** : ils sont recréés de façon idempotente par une étape dédiée du script, au même titre que les hooks. `97_gouvernance/README.md` est lui aussi hors manifest : posé une seule fois par `--update-method`, au franchissement du seuil de version `0.29.0`, jamais recréé ensuite.
+La skill assistant comprend trois artefacts suivis dans `98_configuration/skills/my-project-os/` — `SKILL.md` et ses guides `accueil.md` et `personnalisation.md`. La mise à jour sauvegarde les fichiers existants puis installe les trois. Les fiches de personnalisation de `01_context/` sont du contenu du projet : jamais au manifest, jamais touchées. Elle laisse intact le point de reprise de l’entretien dans `PROGRESS.md`. Un projet existant reçoit le guide sans relance automatique. En revanche, les deux liens symboliques qui l'offrent à Claude Code (`.claude/skills/my-project-os`) et à Codex (`.agents/skills/my-project-os`) sont **hors manifest** : ils sont recréés de façon idempotente par une étape dédiée du script, au même titre que les hooks. `97_gouvernance/README.md` est lui aussi hors manifest : posé une seule fois par `--update-method`, au franchissement du seuil de version `0.29.0`, jamais recréé ensuite.
 
 À partir de la v0.36.0, `--update-method` livre `scripts/close-onboarding.sh`. Un fichier local de même nom, non géré par la méthode, est conservé et reste hors manifest : la commande de la méthode n'est alors pas installée et ce fichier ne doit pas être pris pour elle. Un ancien `AGENTS.md` n'est pas réécrit : ses consignes peuvent donc ignorer la commande. Détail : [enforcement](enforcement.md#clore-laccueil--close-onboardingsh).
+
+## Aperçu, sauvegarde et retour arrière
+
+`init-project.sh <chemin-projet> --apercu` calcule la mise à jour et ne l'écrit pas : ajouts, remplacements, retraits, liens, fichiers du projet conservés et points à voir. Il passe par les mêmes contrôles et le même plan que l'application.
+
+- **Fichiers propres au projet** : un fichier qui porte le nom d'un artefact sans son en-tête (ou un `VERSION` qui ne contient pas la version installée), comme tout lien symbolique à cet emplacement, est conservé, signalé et hors manifest. La fonction correspondante de la méthode n'est alors pas disponible. Un fichier de la méthode modifié à la main reste un artefact : il est remplacé, après sauvegarde.
+- **Liens** : un lien qui ferait écrire hors du projet arrête la mise à jour avant toute écriture.
+- **`AGENTS.md`** : jamais modifié. S'il précède la version, le fragment exact est affiché. Refus durable : `sh scripts/check-project.sh --refus "compléter AGENTS.md" .`, puis montrer et appliquer par `accord.sh`
+- **Seconde mise à jour** : sans changement à appliquer, rien n'est écrit, sauvegarde comprise.
+- **Retour arrière** : chaque mise à jour crée un dossier de sauvegarde neuf avec `RESTAURATION.sh`, à lancer depuis la racine, dans un terminal normal (`sh 99_archive/methode-avant-vX.Y.Z/RESTAURATION.sh`). Il remet les fichiers remplacés ou retirés, retire les ajouts et rétablit la ligne `version_methode`. L'état courant des fichiers concernés est d'abord copié dans `avant-restauration/`. S'il existe plusieurs sauvegardes, commencer par la plus récente.
 
 ## Runbook : mettre à jour un projet
 
 1. **Détecter** : `sh scripts/check-update.sh` depuis la racine du projet.
-2. **Auditer** : lire ce que les nouvelles versions apportent et la liste des artefacts qui seront remplacés. En cas de saut MAJEUR, lire aussi le `CHANGELOG.md` du dépôt méthode (les ruptures y sont détaillées).
+2. **Auditer** : lancer l'aperçu (`--apercu`), lire ce que les nouvelles versions apportent et les changements annoncés. En cas de saut MAJEUR, lire aussi le `CHANGELOG.md` du dépôt méthode (les ruptures y sont détaillées).
 3. **Valider** : décision humaine. Rien ne s'applique sans elle.
-4. **Appliquer** :
+4. **Appliquer**, depuis un terminal normal (refusé dans le bac à sable de Claude Code, DEC-0068) :
    ```sh
    curl -fsSL https://raw.githubusercontent.com/Mediatros/MyProjectOS/main/install.sh \
      | sh -s -- <chemin-projet> --update-method

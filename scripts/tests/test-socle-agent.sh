@@ -5,6 +5,7 @@
 # POSIX sh. Rejoué en CI.
 # shellcheck disable=SC2034 # $out est lu dans les chaînes évaluées par check.
 set -u
+unset SANDBOX_RUNTIME # la maintenance est refusée en bac à sable (DEC-0068)
 
 REPO=$(CDPATH='' cd -- "$(dirname -- "$0")/../.." && pwd)
 TMPDIR=$(mktemp -d 2>/dev/null || mktemp -d -t myprojectos-socle)
@@ -136,6 +137,26 @@ D="$TMPDIR/p-maj-sans-agents"
 sh "$REPO/scripts/init-project.sh" "$D" >/dev/null 2>&1; rm "$D/AGENTS.md"; printf '# CLAUDE.md\nRègles épaisses.\n' > "$D/CLAUDE.md"
 out=$(sh "$REPO/scripts/init-project.sh" "$D" --update-method 2>&1)
 check "update-method, CLAUDE.md épais sans AGENTS.md : signalé explicitement, rien réécrit" "printf '%s' \"\$out\" | grep -q '! AGENTS.md absent et CLAUDE.md porte les instructions' && test ! -f '$D/AGENTS.md' && grep -q 'Règles épaisses' '$D/CLAUDE.md'"
+
+# --- Refus du complément d'AGENTS.md : tenu jusqu'à réouverture explicite -------
+R="$TMPDIR/p-complement"
+sh "$REPO/scripts/init-project.sh" "$R" >/dev/null 2>&1
+awk '/^## /{ saut = ($0 == "## Personnalisation (facultative)") } !saut' "$R/AGENTS.md" > "$TMPDIR/agents" && cp "$TMPDIR/agents" "$R/AGENTS.md"
+maj() { sh "$REPO/scripts/init-project.sh" "$R" --update-method 2>&1; }
+ctl() { sh "$R/scripts/check-project.sh" "$@" "$R" 2>&1; }
+check "complément proposé avant tout refus" "maj | grep -q 'section à ajouter'"
+check "--socle-refus sur paire conforme : échoue, rien consigné, bonne commande dite" "! ctl --socle-refus > '$TMPDIR/out' && grep -q 'refus \"compléter AGENTS.md\"' '$TMPDIR/out' && test ! -f '$R/.myprojectos/preferences'"
+ctl --refus 'complément AGENTS.md' >/dev/null
+# DEC-0067 : accueil ouvert sur ce projet neuf, le refus se montre puis s'applique.
+_n=$(cd "$R" && sh scripts/accord.sh montrer 2>&1 | sed -n 's/^PROPOSITION \([0-9-]*\) .*/\1/p')
+(cd "$R" && env -u CLAUDECODE sh scripts/accord.sh appliquer --attendu "$_n") >/dev/null 2>&1
+check "variante de formulation : ligne canonique écrite" "grep -qx -- '- Refus : compléter AGENTS.md pour ce projet.' '$R/PROGRESS.md'"
+check "refus tenu à la mise à jour suivante" "maj | grep -q 'complément refusé' && ! maj | grep -q 'section à ajouter'"
+printf '0.1.0\n' > "$R/VERSION"
+sed 's/^version=.*/version=0.1.0/' "$R/.myprojectos/manifest" > "$TMPDIR/m" && cp "$TMPDIR/m" "$R/.myprojectos/manifest"
+check "refus tenu après un changement de version" "maj | grep -q 'complément refusé'"
+grep -v '^- Refus : compléter AGENTS.md' "$R/PROGRESS.md" > "$TMPDIR/pr" && cp "$TMPDIR/pr" "$R/PROGRESS.md"
+check "réouverture explicite : proposition de retour" "maj | grep -q 'section à ajouter'"
 
 echo ""
 echo "$((TOTAL - FAIL))/$TOTAL vérifications passées."

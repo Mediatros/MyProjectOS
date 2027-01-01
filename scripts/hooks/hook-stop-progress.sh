@@ -10,6 +10,15 @@ read_payload
 PROJECT_DIR=$(project_dir)
 is_project_os "$PROJECT_DIR" || exit 0
 [ -f "$PROJECT_DIR/PROGRESS.md" ] || exit 0
+# Proposition en attente : noter qu'elle a figuré en entier dans la réponse
+# terminée. accord.sh et close-onboarding.sh refusent d'écrire sans cette marque.
+if [ -d "$PROJECT_DIR/.myprojectos/accord" ] && [ -f "$PROJECT_DIR/scripts/accord.sh" ]; then
+    json_field "last_assistant_message" | (cd "$PROJECT_DIR" && sh scripts/accord.sh presenter)
+fi
+
+# Accueil ouvert : les écritures suivent l'accord de la personne (accueil.md),
+# aucune relance automatique ne doit les devancer.
+[ -L "$PROJECT_DIR/PROGRESS.md" ] || ! grep -q '^- \*\*Accueil\*\* —' "$PROJECT_DIR/PROGRESS.md" || exit 0
 
 MSG="MyProjectOS : des changements sont en cours mais PROGRESS.md n'a pas été mis à jour cette session. Pense à refléter l'état actuel et le bloc d'en-tête (derniere_maj, prochaine_action) avant de t'arrêter."
 

@@ -2,7 +2,7 @@
 
 **Une méthode d'organisation de projets assistée par IA, pour reprendre n'importe quel projet à froid, sans aucun historique de conversation.**
 
-> Ce dépôt est la **vitrine publique** de MyProjectOS : templates, règles, scripts, skill assistant et exemples, régénérés à chaque release. La méthode est développée dans un atelier privé (retours d'expérience, plans, projets réels). Version courante : **0.36.0**. Installable tel quel, réutilisable en tout ou partie.
+> Ce dépôt est la **vitrine publique** de MyProjectOS : templates, règles, scripts, skill assistant et exemples, régénérés à chaque release. La méthode est développée dans un atelier privé (retours d'expérience, plans, projets réels). Version courante : **0.37.0**. Installable tel quel, réutilisable en tout ou partie.
 
 Ce n'est pas un logiciel. C'est un système documentaire versionné : des fichiers Markdown, des rituels de session, des garde-fous exécutés par des hooks, et une skill qui guide l'agent. Il tient dans un dossier, se lit sur GitHub sans outil, et se met à jour comme un logiciel.
 
@@ -25,7 +25,7 @@ Dire **« Reprends le projet »** et obtenir en quelques secondes un état fiabl
      │  (démarrage, pendant, clôture)          CHANGELOG.md ce qui a changé, daté, figé
      │                                         DECISIONS.md pourquoi, avec options et raison
      ▼
-  Hooks déterministes ── bloquent ce qui ne doit jamais arriver (nommage, placement, git destructif)
+  Hooks (Claude Code) ── refusent des écritures ou commandes reconnues (nommage, placement, git destructif)
   check-project.sh   ── contrôle à la demande, informe sans bloquer
   check-update.sh    ── détecte une nouvelle version de la méthode, n'applique rien seul
 ```
@@ -35,8 +35,8 @@ Les projets **Life** ajoutent : *quelle est la preuve ?* (`PREUVES.md`). Les pro
 ## Ce que ce projet démontre
 
 - **Gouverner plusieurs agents avec un seul jeu de fichiers** : Claude Code, Codex, Hermès et OpenCode lisent les mêmes rituels (`AGENTS.md`), chacun avec son mécanisme d'installation de skills.
-- **Des règles tenues par du code, pas par des consignes** : ce qui est non négociable est un hook ou un check, avec preuve d'exécution avant d'être promu (`docs/enforcement.md`).
-- **Des décisions tracées** : 60 décisions au format contexte / options / choix / raison / conséquences, jamais réécrites : une décision remplacée reste lisible (`DECISIONS.md`).
+- **Des règles outillées quand c'est possible, des consignes pour le reste** : certaines sont contrôlées par un hook (Claude Code) ou un script, avec preuve d'exécution ; les autres dépendent de l'assistant, et les limites sont écrites (`docs/enforcement.md`).
+- **Des décisions tracées** : 70 décisions au format contexte / options / choix / raison / conséquences, jamais réécrites : une décision remplacée reste lisible (`DECISIONS.md`).
 - **Une méthode versionnée et propagée** : SemVer, `check-update.sh` dans chaque projet, mise à jour qui ne touche jamais au contenu de l'utilisateur (`docs/versioning.md`).
 - **Une boucle d'amélioration gouvernée** : une leçon monte d'un cran à la fois (correction locale → RETEX → procédure → skill → hook), par décision humaine.
 - **Le contexte comme ressource rare** : « le sommaire, pas tout le livre », lecture progressive, `PROGRESS.md` optimisé pour la reprise à froid.
@@ -50,7 +50,7 @@ Concrètement : le **contexte du moment** est lu en lecture allégée au démarr
 
 La mémoire d'un projet tient tout entière dans son dossier : il se déplace, se donne ou s'archive d'un bloc.
 
-**Pourquoi des fichiers plutôt qu'une base vectorielle ou un graphe ?** Parce que tout ce que l'agent « sait » doit pouvoir être relu, corrigé et contesté par un humain, sur GitHub, sans outil. Et parce que les règles non négociables sont tenues par des hooks, pas par la bonne volonté du modèle. Détail, y compris ce que la méthode choisit de ne pas faire : [docs/memoire-agent.md](docs/memoire-agent.md).
+**Pourquoi des fichiers plutôt qu'une base vectorielle ou un graphe ?** Parce que tout ce que l'agent « sait » doit pouvoir être relu, corrigé et contesté par un humain, sur GitHub, sans outil. Et parce qu'un fichier lisible permet de vérifier ce qu'un modèle a réellement fait, là où aucun contrôle automatique ne l'empêche. Détail, y compris ce que la méthode choisit de ne pas faire : [docs/memoire-agent.md](docs/memoire-agent.md).
 
 ## Essayer en deux minutes
 
@@ -85,6 +85,20 @@ Vous pouvez dire « Termine en rapide », « Complète ma configuration » ou «
 Une fois le cadrage terminé, dites « Reprends le projet ». Pour vérifier où vous en êtes au terminal, lancez `sh scripts/check-project.sh --accueil .` depuis le projet. Si votre assistant ne trouve pas le guide, demandez-lui de lire `98_configuration/skills/my-project-os/accueil.md`.
 
 À partir de la v0.36.0, continuez à parler naturellement à votre assistant : il vérifie le cadrage, demande votre accord, puis clôt l'accueil avec une commande dédiée. Ce contrôle n'est pas une garantie : un assistant qui ne le suit pas peut encore annoncer un succès à tort ([fonctionnement et limites](docs/enforcement.md#clore-laccueil--close-onboardingsh)).
+
+À partir de la v0.37.0, vous pouvez dire « Tutoie-moi, mais vouvoie mes destinataires », « écris comme moi » ou « Montre-moi mes réglages ». Tout est facultatif, et l’assistant doit vous montrer chaque préférence et attendre votre accord avant de l’enregistrer (contrôle technique partiel sous Claude Code, consigne ailleurs) : préférences de dialogue, contexte et style d’écriture restent dans des fichiers lisibles de `01_context/`, propres à ce projet. Sous Claude Code, les préférences de dialogue sont chargées dès le démarrage ; ailleurs, c’est une consigne. Ces choix sont appliqués par l’assistant, aucun contrôle automatique ne garantit qu’il les suive ([le guide](templates/skills/my-project-os/personnalisation.md)).
+
+Vous pouvez demander de corriger ou de retirer une règle : l’assistant montre le changement et attend votre accord. La reprise de règles depuis un autre projet n’est pas disponible dans cette version.
+
+Sous Claude Code, les suppressions de brouillons reconnues sont refusées : l’assistant les archive dans `99_archive/`, et la suppression définitive vous revient. Ce n’est pas une isolation, et avec Codex ou Hermès ce n’est qu’une consigne.
+
+Limites connues de la v0.37.0 :
+
+- vos documents et vos preuves (`03_documents/`, `06_preuves/`, `07_echeances/`, `08_modeles/`) ne sont pas protégés contre l'écrasement : vérifiez le nom de destination avant d'accepter un classement, et gardez une copie des pièces importantes ;
+- après une pause ou à la clôture de l'accueil, relisez le suivi : une note périmée ou un texte d'exemple peut y rester ;
+- Codex et Hermès travaillent en mode assisté, sans verrou technique, et les essais en conversation ne couvrent pas tous les modèles ([détail](docs/enforcement.md#7-garde-des-écritures--accordsh-hook-pre-writesh-hook-stop-progresssh)).
+
+Vous pouvez aussi dire « montre-moi ce que ça donne avec mon logo » : vous obtenez un aperçu HTML local, lisible hors connexion, avec votre texte inchangé. Ce n’est ni un PDF, ni un document Word, et rien n’est envoyé. Sans charte, la présentation est annoncée comme provisoire.
 
 [Voir le déroulé de l’accueil](templates/skills/my-project-os/accueil.md) · [Explorer les exemples](examples/)
 
@@ -160,10 +174,16 @@ Chaque projet embarque `scripts/check-update.sh` : il compare la version du proj
 ```sh
 sh scripts/check-update.sh          # détecter et auditer
 curl -fsSL https://raw.githubusercontent.com/Mediatros/MyProjectOS/main/install.sh \
+  | sh -s -- ~/MonProjet --apercu          # voir les changements, sans rien écrire
+curl -fsSL https://raw.githubusercontent.com/Mediatros/MyProjectOS/main/install.sh \
   | sh -s -- ~/MonProjet --update-method   # appliquer, après validation
 ```
 
-`--update-method` ne remplace que les artefacts méthode listés dans `.myprojectos/manifest` (hooks, skill, scripts de vérification, empreinte de version), avec sauvegarde préalable dans `99_archive/`. Le contenu du projet n'est jamais touché. Un projet organisé par sujets doit d'abord avoir un `PROGRESS.md` par sujet : sinon la mise à jour s'arrête sans rien modifier et l'agent propose de les créer, après accord ([procédure](docs/migration-progres-locaux.md)).
+La mise à jour et le retour arrière se lancent depuis un terminal normal. Dans le bac à sable de Claude Code, ils sont refusés sans rien modifier ; l’aperçu y reste possible.
+
+Depuis une version précédente, `AGENTS.md` n’est jamais modifié : la mise à jour affiche le complément à y ajouter, et vous (ou votre assistant, après votre accord) l’ajoutez. Sans lui, les préférences ne sont pas chargées au démarrage et l’assistant peut ignorer les nouvelles commandes. Pour revenir en arrière, depuis la racine du projet : `sh 99_archive/methode-avant-vX.Y.Z/RESTAURATION.sh`, où `X.Y.Z` est la version d’avant la mise à jour ([détail](docs/versioning.md#aperçu-sauvegarde-et-retour-arrière)).
+
+`--update-method` ne remplace que les artefacts méthode listés dans `.myprojectos/manifest` (hooks, skill, scripts de vérification, empreinte de version), avec sauvegarde préalable dans `99_archive/`. Le contenu du projet n'est jamais touché. Un fichier du projet qui porte le même nom qu'un artefact est conservé, et la sauvegarde contient `RESTAURATION.sh` pour revenir à l'état antérieur. Un projet organisé par sujets doit d'abord avoir un `PROGRESS.md` par sujet : sinon la mise à jour s'arrête sans rien modifier et l'agent propose de les créer, après accord ([procédure](docs/migration-progres-locaux.md)).
 
 ## Comment c'est pensé : neuf décisions qui structurent tout
 
@@ -189,9 +209,9 @@ Interdit absolu : **jamais transformer une réponse de modèle en règle du syst
 
 ## Les agents
 
-- **Claude Code** (Mac) : agent principal, exécute la skill assistant (7 modes : reprise, orientation, explication, clôture, cadrage, adoption, mise à jour) et la colonne vertébrale Code (Harness).
-- **Hermès** (VPS) : consomme les fichiers Markdown sans exécuter les hooks ; reçoit les skills par déclaration `skills.external_dirs` (DEC-0040).
-- **Codex** : skills par lien symbolique relatif dans `.agents/skills/`.
+- **Claude Code** (Mac) : agent principal, seul à exécuter les hooks, exécute la skill assistant (7 modes : reprise, orientation, explication, clôture, cadrage, adoption, mise à jour) et la colonne vertébrale Code (Harness).
+- **Hermès** (VPS) : mode assisté, sans verrouillage technique : consomme les fichiers Markdown sans exécuter les hooks ; reçoit les skills par déclaration `skills.external_dirs` (DEC-0040).
+- **Codex** : mode assisté, sans verrouillage technique par hooks ; skills par lien symbolique relatif dans `.agents/skills/`.
 - **OpenCode** : découvre `.claude/skills/` et `.agents/skills/`.
 - **Agent futur, ou sans mécanisme de découverte natif** : lit directement `98_configuration/skills/<skill>/SKILL.md`, `AGENTS.md` le lui indique — c'est le repli qui rend le dispositif agnostique.
 

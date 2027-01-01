@@ -4,7 +4,7 @@
 
 ## Ce qu'il est
 
-Un agent autonome, distinct de Claude Code. Il **n'exécute pas** Harness ni les hooks Claude Code. Il consomme la méthode par sa couche **gouvernance documentaire** : les fichiers Markdown à noms fixes et à frontières nettes lui suffisent pour reprendre un projet à froid.
+Un agent autonome, distinct de Claude Code. Il **n'exécute pas** Harness ni les hooks Claude Code. Il travaille donc en **mode assisté** : accord avant écriture, brouillons et registres reposent sur les consignes, sans verrouillage technique (DEC-0068). Il consomme la méthode par sa couche **gouvernance documentaire** : les fichiers Markdown à noms fixes et à frontières nettes lui suffisent pour reprendre un projet à froid.
 
 ## Ce qu'il fait (cible)
 

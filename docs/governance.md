@@ -39,7 +39,7 @@ Puis produire : **État actuel / Dernière action / Prochaine action / Points de
 
 **Projet organisé par sujets** (`02_sujets/Sxx_*/PROGRESS.md`, DEC-0053) : lancer `sh scripts/sync-progress.sh --check` avant de lire le `PROGRESS.md` racine, et le synchroniser s'il est en retard ; son bloc « sujets » est alors la vue d'ensemble, une ligne par sujet. Les progrès locaux ne se lisent pas à cette étape. Pour travailler sur un sujet : sa ligne dans `02_sujets/INDEX.md` (de quoi il traite), puis son `PROGRESS.md` (où il en est), puis ses notes et documents seulement si nécessaire.
 
-Une fois par session, avant de proposer l'itération : vérifier la version de la méthode (`sh scripts/check-update.sh`, DEC-0039). Silence total si le réseau manque ou si le projet est à jour ; en cas de retard, l'annoncer en une phrase et proposer le Mode 7 de la skill assistant, sans jamais appliquer de mise à jour dans le rituel lui-même.
+Une fois par session, avant de proposer l'itération (jamais si la séance interdit le réseau : le contrôle est reporté, sans tentative) : vérifier la version de la méthode (`sh scripts/check-update.sh`, DEC-0039). Silence total si le réseau manque ou si le projet est à jour ; en cas de retard, l'annoncer en une phrase et proposer le Mode 7 de la skill assistant, sans jamais appliquer de mise à jour dans le rituel lui-même.
 
 À chaque reprise : vérifier la paire d'instructions (`sh scripts/check-project.sh --socle`, DEC-0056). Code 0 : silence. Code 2 : proposer l'alignement en expliquant qu'il rend le projet agent-agnostique (une seule source de règles, lue par tous les agents), et offrir la sortie « si tu ne veux plus que je te le propose, dis-le ». Code 3 : l'utilisateur a refusé pour la version installée, ne pas reproposer. Un refus explicite se consigne par `sh scripts/check-project.sh --socle-refus` dans `.myprojectos/preferences`, lu par tous les agents ; il tombe à la mise à jour suivante de la méthode.
 
@@ -64,6 +64,8 @@ Une fois par session, avant de proposer l'itération : vérifier la version de l
 - `STACK_VALIDATION.md` (Code) est obligatoire et validé avant la première ligne de code.
 
 ## Actions nécessitant une validation humaine
+
+Trois catégories d’écriture (DEC-0067) : **technique** (état de l’accueil, marqueurs, métadonnées de progression, sans fait ni choix), automatique ; **brouillon** (fichier neuf sur demande explicite de création ; un brouillon existant ne se remplace pas, pendant ou après l’accueil) ; **durable** (préférences, décisions, cadrage, informations métier, engagements, documents validés, changements substantiels des registres métier), après présentation et accord. Tout texte nouveau dans `TASKS.md` se montre avant écriture (DEC-0069) ; cocher, déplacer ou retirer reste direct.
 
 Liste Core, valable pour tout projet (source : `templates/core/AGENTS.md`, DEC-0050) :
 

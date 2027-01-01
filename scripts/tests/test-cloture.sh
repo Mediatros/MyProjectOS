@@ -2,6 +2,8 @@
 # Clôture de l'accueil (close-onboarding.sh) : refus sans écriture, clôture unique,
 # reprise après interruption. Sans modèle, compte externe ni réseau.
 set -eu
+unset SANDBOX_RUNTIME # la maintenance est refusée en bac à sable (DEC-0068)
+unset CLAUDECODE # sans client : la preuve de présentation est testée dans test-accueil.sh
 REPO=$(CDPATH='' cd -- "$(dirname -- "$0")/../.." && pwd)
 TMP=$(mktemp -d 2>/dev/null || mktemp -d -t myprojectos-cloture)
 trap 'chmod -R u+w "$TMP" 2>/dev/null || true; rm -rf "$TMP"' EXIT
@@ -22,14 +24,22 @@ remplacer() { # fichier, texte exact d'une ligne, nouvelle ligne
 }
 
 # Cadrage complet simulé : ce que l'assistant aurait enregistré.
+remplir_etat() { # projet : retirer les textes d'exemple que la clôture refuse
+    awk '/^## (Objectifs|Objectif du projet|État actuel)$/ { print; print "\nCourrier au syndic à relire avant envoi."; saut = 1; next }
+         /^(## |<!-- )/ { if (saut) print ""; saut = 0 }
+         !saut' "$1" > "$TMP/edition"
+    cat "$TMP/edition" > "$1"
+}
 # shellcheck disable=SC1112 # apostrophes typographiques voulues dans le texte français
 cadrer() { # projet, ligne de tâche
+    remplir_etat "$1/PROGRESS.md"
     awk '/^## Pourquoi/ { print; print "\nDemander une semaine d’intervention au syndic."; saut = 1; next }
          /^## Périmètre/ { print; print "\n**Inclus**\n- Un courrier bref\n\n**Exclus**\n- Tout envoi"; saut = 1; next }
          /^## Critères de réussite/ { print; print "\nLe projet est réussi quand :\n1. Le courrier demande une semaine prévisionnelle."; saut = 1; next }
          /^## / { saut = 0; print ""; }
          !saut' "$1/PROJECT.md" > "$TMP/edition"
     cat "$TMP/edition" > "$1/PROJECT.md"
+    remplir_etat "$1/PROJECT.md"
     remplacer "$1/TASKS.md" '- [ ] **T?.?** <tâche active, une seule action claire>' "$2"
     awk '/^prochaine_action:/ { print "prochaine_action: T1.1 — relire la version corrigée."; next }
          /^- \*\*Accueil\*\* — / { print "- **Accueil** — création | guidé | Confirmer le texte. Modèles reportés."; next }
@@ -46,6 +56,13 @@ lancer() {
     (cd "$_p" && sh scripts/close-onboarding.sh "$@" .) > "$TMP/sortie" 2>&1 || _rc=$?
     [ "$_rc" -eq "$_c" ] || ko "code $_rc au lieu de $_c ($*)"
     [ "$(head -n 1 "$TMP/sortie")" = "$_e" ] || ko "état attendu $_e ($*)"
+}
+# DEC-0067 : une pause prépare ; elle n'est écrite qu'après avoir été montrée.
+pause() { # projet, options de --pause
+    _pp=$1; shift
+    lancer "$_pp" 0 PAUSE_PREPAREE "$@"
+    _n=$( (cd "$_pp" && sh scripts/accord.sh montrer) 2>&1 | sed -n 's/^PROPOSITION \([0-9-]*\) .*/\1/p')
+    (cd "$_pp" && env -u CLAUDECODE sh scripts/accord.sh appliquer --attendu "$_n") > "$TMP/sortie" 2>&1 || ko "pause non appliquée ($*)"
 }
 # refus <projet> <code> <état> <motif> <options...> : aucune écriture
 refus() {
@@ -256,11 +273,14 @@ lancer "$P" 0 CLOTURE --apply --attendu "$E"
 [ "$(clos "$P")" = 1 ] || ko "journal doublé à la reprise"
 ok "interruption avant retrait : reprise sans doublon"
 
-# Même coupure, puis correction humaine avant la reprise.
+# Même coupure, puis correction humaine avant la reprise, fiche de style présente.
 neuf "$P"; cadrer "$P" "$TACHE"
+mkdir -p "$P/01_context"
+printf '# Style d\047écriture\n\n- Trois phrases.\n' > "$P/01_context/style-ecriture.md"
+printf '\n## Références de personnalisation\n\n- [Style](01_context/style-ecriture.md)\n' >> "$P/PROJECT.md"
 E=$(empreinte "$P")
 rc=0; (cd "$P" && PATH="$TMP/bin:$PATH" sh scripts/close-onboarding.sh --apply --attendu "$E" .) > "$TMP/sortie" 2>&1 || rc=$?
-printf '\nCorrection après coupure.\n' >> "$P/PROJECT.md"
+printf -- '- Deux phrases.\n' >> "$P/01_context/style-ecriture.md"
 refus "$P" 2 A_COMPLETER 'ont changé' --apply --attendu "$E"
 E2=$(empreinte "$P")
 lancer "$P" 0 CLOTURE --apply --attendu "$E2"
@@ -337,5 +357,225 @@ init "$P" --update-method
 [ "$(sh "$P/scripts/close-onboarding.sh")" = local ] || ko "script local remplacé"
 if grep -q close-onboarding "$P/.myprojectos/manifest"; then ko "script local inscrit au manifeste"; fi
 ok "mise à jour : commande livrée, contenu préservé, homonyme local intact"
+
+# --- Lecture hors projet : aucune ouverture avant vérification du chemin --------
+DEHORS="$TMP/dehors"; mkdir -p "$DEHORS" "$TMP/temoin"
+DEHORS=$(cd "$DEHORS" && pwd -P)
+# Témoins : notent tout argument qui mène hors du projet (les redirections
+# « < fichier » leur échappent, d'où la comparaison des sorties en plus).
+for outil in head awk grep sed cksum cat wc sort cp; do
+    reel=$(command -v "$outil")
+    printf '#!/bin/sh\nfor a in "$@"; do [ -f "$a" ] || continue; case "$(realpath "$a" 2>/dev/null)" in "%s"/*) echo "%s $a" >> "%s" ;; esac; done\nexec "%s" "$@"\n' \
+        "$DEHORS" "$outil" "$TMP/lectures" "$reel" > "$TMP/temoin/$outil"
+    chmod +x "$TMP/temoin/$outil"
+done
+modes() { # projet : sortie et code de chaque lecture
+    for m in --check-project --sources --reglages --accueil --socle --progres close sync update; do
+        rc=0
+        case "$m" in
+            --check-project) (cd "$1" && PATH="$TMP/temoin:$PATH" sh scripts/check-project.sh .) > "$TMP/m" 2>&1 || rc=$? ;;
+            close) (cd "$1" && PATH="$TMP/temoin:$PATH" sh scripts/close-onboarding.sh --check .) > "$TMP/m" 2>&1 || rc=$? ;;
+            sync) (cd "$1" && PATH="$TMP/temoin:$PATH" sh scripts/sync-progress.sh --check .) > "$TMP/m" 2>&1 || rc=$? ;;
+            update) (cd "$1" && PATH="$TMP/temoin:$PATH" MYPROJECTOS_REPO_URL="$REPO" sh scripts/check-update.sh .) > "$TMP/m" 2>&1 || rc=$? ;;
+            *) (cd "$1" && PATH="$TMP/temoin:$PATH" sh scripts/check-project.sh "$m" .) > "$TMP/m" 2>&1 || rc=$? ;;
+        esac
+        printf '== %s %s\n' "$m" "$rc"; cat "$TMP/m"
+    done
+}
+# hors_projet <chemin dans le projet> <libellé> : la cible extérieure change de
+# titre, de contenu et de droits ; rien ne doit changer dans les sorties.
+hors_projet() {
+    neuf "$P"; cadrer "$P" "$TACHE"
+    mkdir -p "$(dirname -- "$P/$1")"
+    cible="$DEHORS/$(basename -- "$1")"
+    rm -f "$cible" "$P/$1"; : > "$TMP/lectures"
+    ln -s "$cible" "$P/$1"
+    printf '# Préférences de dialogue\n\n- SECRET-UN <NomDuProjet> DEC-9999 31/12/2026\n' > "$cible"
+    modes "$P" > "$TMP/un"
+    printf '# Notes libres\n\nSECRET-DEUX\n' > "$cible"
+    modes "$P" > "$TMP/deux"
+    chmod 000 "$cible"; modes "$P" > "$TMP/trois"; chmod 644 "$cible"
+    cp "$TMP/un" "$TMP/sortie"
+    cmp -s "$TMP/un" "$TMP/deux" || ko "$2 : la sortie dépend du contenu extérieur"
+    cmp -s "$TMP/un" "$TMP/trois" || ko "$2 : la sortie dépend des droits extérieurs"
+    if grep -q 'SECRET' "$TMP/un"; then ko "$2 : contenu extérieur affiché"; fi
+    [ ! -s "$TMP/lectures" ] || { cat "$TMP/lectures" >&2; ko "$2 : lecture hors projet"; }
+    grep -A3 '^== close' "$TMP/un" | grep -q '^PRET' && ko "$2 : PRET malgré un lien sortant" || true
+}
+for f in 01_context/preferences.md 01_context/contexte.md 01_context/style-ecriture.md PROJECT.md PROGRESS.md TASKS.md CHANGELOG.md DECISIONS.md; do
+    hors_projet "$f" "$f"
+done
+ok "lien sortant sur une fiche ou un fichier de suivi : refus sans lecture, sorties invariantes"
+
+# Dossier lié, et zone ou sujet liés : rien n'est lu dehors.
+neuf "$P"; cadrer "$P" "$TACHE"; : > "$TMP/lectures"
+mkdir -p "$DEHORS/contexte" "$DEHORS/S01_Voisin" "$P/02_sujets" "$P/zone"
+printf '# Préférences de dialogue\n\n- SECRET-TROIS\n' > "$DEHORS/contexte/preferences.md"
+printf -- '---\nsujet: S01\netat: SECRET-QUATRE\n---\n' > "$DEHORS/S01_Voisin/PROGRESS.md"
+echo 'SECRET-CINQ' > "$DEHORS/agents-zone.md"
+ln -s "$DEHORS/contexte" "$P/01_context"
+ln -s "$DEHORS/S01_Voisin" "$P/02_sujets/S01_Voisin"
+ln -s "$DEHORS/agents-zone.md" "$P/zone/AGENTS.md"
+modes "$P" > "$TMP/sortie"
+if grep -q 'SECRET' "$TMP/sortie"; then ko "dossier lié : contenu extérieur affiché"; fi
+[ ! -s "$TMP/lectures" ] || { cat "$TMP/lectures" >&2; ko "dossier lié : lecture hors projet"; }
+grep -q 'sort du projet' "$TMP/sortie" || ko "dossier lié non signalé"
+ok "dossier de contexte, sujet et zone liés hors projet : signalés, jamais lus"
+
+# Dépôt git : la liste des fichiers y nomme les liens, le contrôle des secrets
+# ne doit pas les suivre.
+neuf "$P"; : > "$TMP/lectures"; git -C "$P" init -q
+printf 'pass%s=FACTICE12345678\n' word > "$DEHORS/notes.md"; ln -s "$DEHORS/notes.md" "$P/notes.md"
+(cd "$P" && PATH="$TMP/temoin:$PATH" sh scripts/check-secrets.sh .) > "$TMP/sortie" 2>&1
+[ ! -s "$TMP/lectures" ] || { cat "$TMP/lectures" >&2; ko "secrets : lecture hors projet"; }
+if grep -q 'notes.md' "$TMP/sortie"; then ko "secrets : lien sortant examiné"; fi
+ok "contrôle des secrets : lien sortant non suivi"
+
+# Verrou de clôture et liste d'exceptions liés hors projet.
+neuf "$P"; cadrer "$P" "$TACHE"; : > "$TMP/lectures"
+mkdir -p "$DEHORS/verrou" "$P/.myprojectos"
+printf 'pid=1\nhote=SECRET-HOTE\n' > "$DEHORS/verrou/etat"; ln -s "$DEHORS/verrou" "$P/.myprojectos/cloture.encours"
+modes "$P" > "$TMP/sortie"
+if grep -q 'SECRET' "$TMP/sortie"; then ko "verrou lié : contenu extérieur affiché"; fi
+[ ! -s "$TMP/lectures" ] || { cat "$TMP/lectures" >&2; ko "verrou lié : lecture hors projet"; }
+rm "$P/.myprojectos/cloture.encours"; echo 'notes.md' > "$DEHORS/permis"; ln -s "$DEHORS/permis" "$P/.myprojectos/secrets-allow"
+printf 'pass%s=FACTICE12345678\n' word > "$P/notes.md"
+(cd "$P" && PATH="$TMP/temoin:$PATH" sh scripts/check-secrets.sh .) > "$TMP/sortie" 2>&1
+[ ! -s "$TMP/lectures" ] || { cat "$TMP/lectures" >&2; ko "exceptions liées : lecture hors projet"; }
+grep -q 'notes.md' "$TMP/sortie" || ko "exception extérieure appliquée"
+ok "verrou et liste d'exceptions liés hors projet : jamais lus"
+
+# Témoin positif : un lien interne est lu, appliqué et couvert.
+neuf "$P"; cadrer "$P" "$TACHE"; mkdir -p "$P/01_context" "$P/03_documents"
+printf '# Préférences de dialogue\n\n- TEMOIN-INTERNE\n' > "$P/03_documents/prefs.md"
+ln -s ../03_documents/prefs.md "$P/01_context/preferences.md"
+printf '\n## Références de personnalisation\n\n- [Préférences](01_context/preferences.md)\n' >> "$P/PROJECT.md"
+(cd "$P" && sh scripts/check-project.sh --reglages .) > "$TMP/sortie" 2>&1
+grep -q 'TEMOIN-INTERNE' "$TMP/sortie" || ko "lien interne non lu"
+E=$(empreinte "$P"); echo '- Autre.' >> "$P/03_documents/prefs.md"
+refus "$P" 2 A_COMPLETER 'ont changé' --apply --attendu "$E"
+ok "lien interne : lu et couvert par l'empreinte"
+
+# --- Synthèse complète, décisions visibles, extensions conservées --------------
+neuf "$P"; cadrer "$P" "$TACHE"
+E=$(empreinte "$P")
+for motif in 'Synthèse à présenter' '\[PROJECT.md, Périmètre\]' 'Tout envoi' 'accord donné après cette présentation'; do
+    grep -q "$motif" "$TMP/sortie" || ko "synthèse sans « $motif »"
+done
+printf '\n### DEC-0001 — Ton posé\n' >> "$P/DECISIONS.md"
+refus "$P" 2 A_COMPLETER 'ont changé' --apply --attendu "$E"
+empreinte "$P" > /dev/null; grep -q 'DEC-0001 — Ton posé' "$TMP/sortie" || ko "décision non montrée"
+grep -v 'Extensions activées' "$P/PROJECT.md" > "$TMP/edition"; cat "$TMP/edition" > "$P/PROJECT.md"
+refus "$P" 2 A_COMPLETER 'Extensions activées' --check
+ok "périmètre et décisions dans la synthèse, ligne des extensions exigée"
+
+# --- Règles, refus, parcours, reprise ------------------------------------------
+neuf "$P"; cadrer "$P" "$TACHE"; mkdir -p "$P/01_context"
+printf '# Style d\047écriture\n\n## Courriers au syndic\n- Trois phrases maximum.\n' > "$P/01_context/style-ecriture.md"
+refus "$P" 2 A_COMPLETER 'sans lien' --check
+(cd "$P" && sh scripts/check-project.sh --reglages .) > "$TMP/sortie" 2>&1
+grep -q 'LIEN ABSENT' "$TMP/sortie" && grep -q 'Trois phrases maximum' "$TMP/sortie" || ko "relecture des règles"
+# DEC-0067 : pendant l'accueil le refus se montre avant de s'écrire.
+(cd "$P" && sh scripts/check-project.sh --refus 'synchronisation' .) > "$TMP/sortie" 2>&1 || ko "refus non préparé"
+if grep -q 'Refus : synchronisation' "$P/PROGRESS.md"; then ko "refus écrit sans présentation"; fi
+(cd "$P" && sh scripts/accord.sh montrer) > "$TMP/sortie" 2>&1 || ko "refus non montré"
+_n=$(sed -n 's/^PROPOSITION \([0-9-]*\) .*/\1/p' "$TMP/sortie")
+(cd "$P" && env -u CLAUDECODE sh scripts/accord.sh appliquer --attendu "$_n") > "$TMP/sortie" 2>&1 || ko "refus non appliqué"
+(cd "$P" && sh scripts/check-project.sh --refus 'synchronisation' .) > "$TMP/sortie" 2>&1 || ko "refus répété"
+[ "$(grep -Fxc -- '- Refus : synchronisation pour ce projet.' "$P/PROGRESS.md")" = 1 ] || ko "ligne de refus"
+[ ! -e "$P/.myprojectos/preferences" ] || ko "préférence technique créée par un refus du projet"
+awk '/^## / { s = $0 } /^- Refus : synchro/ { print s }' "$P/PROGRESS.md" | grep -q '^## Contraintes importantes' || ko "refus hors rubrique"
+(cd "$P" && sh scripts/check-project.sh --reglages .) > "$TMP/sortie" 2>&1
+grep -q 'Refus : synchronisation pour ce projet' "$TMP/sortie" || ko "refus non restitué"
+(cd "$P" && sh scripts/check-project.sh --fiches .) > "$TMP/sortie" 2>&1
+grep -q 'Fiche appliquée : 01_context/style-ecriture.md' "$TMP/sortie" || ko "état des fiches"
+if grep -q 'Trois phrases' "$TMP/sortie"; then ko "contenu chargé par l'état des fiches"; fi
+ok "règles relues avec leur lien, refus écrit sous une forme unique"
+
+neuf "$P"
+(cd "$P" && sh scripts/check-project.sh --accueil .) > "$TMP/sortie" 2>&1
+grep -q -- '--parcours rapide' "$TMP/sortie" || ko "commande d'enregistrement du parcours absente"
+mkdir -p "$P/05_correspondances"; echo 'Brouillon.' > "$P/05_correspondances/brouillon.md"
+refus "$P" 1 ERREUR 'absent ou hors du projet' --pause 'Choisir le ton, voir [brouillon](05_correspondances/manque.md).' --parcours rapide
+pause "$P" --pause 'Style : choisir entre direct et posé, voir [brouillon](05_correspondances/brouillon.md).' --parcours rapide
+(cd "$P" && sh scripts/check-project.sh --accueil .) > "$TMP/sortie" 2>&1
+for motif in 'À relire pour reprendre : 05_correspondances/brouillon.md' 'Choix encore ouvert' 'Guide à lire'; do
+    grep -q "$motif" "$TMP/sortie" || ko "reprise sans « $motif »"
+done
+pause "$P" --pause 'Style : choisir plus tard entre direct et posé.'
+(cd "$P" && sh scripts/check-project.sh --accueil .) > "$TMP/sortie" 2>&1
+grep -q 'Guide à lire' "$TMP/sortie" && grep -q 'Choix encore ouvert' "$TMP/sortie" || ko "choix remis à plus tard perdu"
+pause "$P" --pause 'Terminer le cadrage. Style reporté.'
+(cd "$P" && sh scripts/check-project.sh --accueil .) > "$TMP/sortie" 2>&1
+if grep -q 'Guide à lire\|Choix encore ouvert' "$TMP/sortie"; then ko "report traité comme un choix ouvert"; fi
+ok "parcours enregistrable, brouillon et choix ouvert restitués, report respecté"
+
+sleep 1; echo 'Version 2.' >> "$P/05_correspondances/brouillon.md" # plus récent que PROGRESS.md
+printf '{}' | CLAUDE_PROJECT_DIR="$P" sh "$P/.claude/hooks/hook-stop-progress.sh" > "$TMP/sortie" 2>&1
+[ ! -s "$TMP/sortie" ] || ko "relance d'écriture pendant l'accueil"
+ok "accueil ouvert : aucune relance automatique d'écriture"
+
+# RC1 : le brouillon nommé sans lien (P15) figure dans la synthèse et à la clôture.
+neuf "$P"
+mkdir -p "$P/05_correspondances"
+echo 'Merci de donner une semaine, ligne témoin.' > "$P/05_correspondances/relance.md"
+refus "$P" 1 ERREUR 'nomme un fichier sans le lier' --pause 'Relire relance.md plus tard.'
+cadrer "$P" "$TACHE"
+pause "$P" --pause 'Relire [brouillon](05_correspondances/relance.md) plus tard.' --parcours guidé
+lancer "$P" 0 PRET --check
+grep -q 'ligne témoin' "$TMP/sortie" || ko "courrier du point de reprise absent de la synthèse"
+remplacer "$P/TASKS.md" "$TACHE" "$TACHE (05_correspondances/relance.md)"
+E=$(empreinte "$P")
+grep -q 'ligne témoin' "$TMP/sortie" || ko "courrier cité sans lien absent de la synthèse"
+lancer "$P" 0 CLOTURE --apply --attendu "$E"
+grep -q 'Livrable : \[05_correspondances/relance.md\]' "$TMP/sortie" || ko "clos sans le livrable"
+neuf "$P"
+mkdir -p "$P/05_correspondances"
+echo 'Texte.' > "$P/05_correspondances/relance.md"
+cadrer "$P" "$TACHE"
+lancer "$P" 0 PRET --check
+grep -q 'non liés à la tâche' "$TMP/sortie" || ko "brouillon non lié non signalé"
+# Livrable connu par le seul point de reprise, que la clôture retire ; puis brouillon non lié.
+neuf "$P"
+mkdir -p "$P/05_correspondances"
+echo 'Ligne témoin.' > "$P/05_correspondances/relance.md"
+cadrer "$P" "$TACHE"
+pause "$P" --pause 'Relire [brouillon](05_correspondances/relance.md).' --parcours guidé
+(cd "$P" && sh scripts/check-project.sh --accueil .) > "$TMP/sortie" 2>&1
+grep -q 'À relire pour reprendre : 05_correspondances/relance.md' "$TMP/sortie" || ko "reprise sans le chemin du brouillon"
+E=$(empreinte "$P")
+lancer "$P" 0 CLOTURE --apply --attendu "$E"
+grep -q 'Livrable : \[05_correspondances/relance.md\]' "$TMP/sortie" || ko "livrable de la reprise perdu"
+lancer "$P" 0 DEJA_CLOTURE --check
+lancer "$P" 0 DEJA_CLOTURE --apply --attendu "$E"
+[ "$(clos "$P")" -eq 1 ] || ko "clôture doublée"
+neuf "$P"
+mkdir -p "$P/05_correspondances"
+echo 'Texte.' > "$P/05_correspondances/relance.md"
+cadrer "$P" "$TACHE"
+E=$(empreinte "$P")
+lancer "$P" 0 CLOTURE --apply --attendu "$E"
+lancer "$P" 0 DEJA_CLOTURE --check
+# Interruption après le retrait de la ligne : le livrable de la reprise reste au bilan.
+neuf "$P"
+mkdir -p "$P/05_correspondances"
+echo 'Texte.' > "$P/05_correspondances/relance.md"
+cadrer "$P" "$TACHE"
+pause "$P" --pause 'Relire [brouillon](05_correspondances/relance.md).' --parcours guidé
+E=$(empreinte "$P")
+lancer "$P" 0 CLOTURE --apply --attendu "$E"
+mkdir "$P/.myprojectos/cloture.encours"
+printf 'pid=999999\nhote=%s\nempreinte=%s\nchg=x\n' "$(uname -n)" "$E" > "$P/.myprojectos/cloture.encours/etat"
+lancer "$P" 0 CLOTURE --apply --attendu "$E"
+grep -q 'Livrable : \[05_correspondances/relance.md\]' "$TMP/sortie" || ko "livrable perdu à la reprise après interruption"
+# Nom cité sans lien dans un point de reprise écrit à la main : chemin réel annoncé.
+neuf "$P"
+mkdir -p "$P/05_correspondances"
+echo 'Texte.' > "$P/05_correspondances/relance.md"
+cadrer "$P" "$TACHE"
+remplacer "$P/PROGRESS.md" '- **Accueil** — création | guidé | Confirmer le texte. Modèles reportés.' '- **Accueil** — création | guidé | Relire relance.md.'
+(cd "$P" && sh scripts/check-project.sh --accueil .) > "$TMP/sortie" 2>&1
+grep -q 'À relire pour reprendre : 05_correspondances/relance.md' "$TMP/sortie" || ko "nom nu non résolu à la reprise"
+ok "brouillon cité ou oublié : montré avant la validation, lié à la clôture"
 
 echo "Clôture : $CAS cas passés."

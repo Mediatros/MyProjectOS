@@ -1,6 +1,6 @@
 ---
 name: my-project-os
-description: Assistant de pilotage des projets organisés avec la méthode MyProjectOS. À utiliser pour reprendre un projet à froid ("Reprends le projet"), produire l'état d'un projet (où en est-on, dernière action, prochaine action), ranger une information ou un document au bon endroit, expliquer le système à un non-développeur, guider le premier accueil (« Aide-moi à démarrer ce projet », « Reprends ma configuration », parcours rapide ou guidé), cadrer un nouveau projet, adopter un projet existant désordonné, vérifier et appliquer une mise à jour de la méthode, et clôturer proprement une session. Se déclenche dès l'ouverture d'un dossier contenant PROJECT.md et PROGRESS.md, ou quand l'utilisateur demande où en est un projet.
+description: Assistant de pilotage des projets organisés avec la méthode MyProjectOS. À utiliser pour reprendre un projet à froid ("Reprends le projet"), produire l'état d'un projet (où en est-on, dernière action, prochaine action), ranger une information ou un document au bon endroit, expliquer le système à un non-développeur, guider le premier accueil (« Aide-moi à démarrer ce projet », « Reprends ma configuration », parcours rapide ou guidé), régler les préférences de travail, le contexte et le style d’écriture du projet (« Montre-moi mes réglages », « réponds plus court », « écris comme moi »), corriger ou retirer une règle, cadrer un nouveau projet, adopter un projet existant désordonné, vérifier et appliquer une mise à jour de la méthode, et clôturer proprement une session. Se déclenche dès l'ouverture d'un dossier contenant PROJECT.md et PROGRESS.md, ou quand l'utilisateur demande où en est un projet.
 ---
 
 # Skill assistant MyProjectOS
@@ -61,7 +61,7 @@ Sans ligne d’accueil ni demande de configuration, suivre le mode 1. Une mise �
 
 Déclencheurs : « Reprends le projet », ouverture du dossier, début de session, « où en est-on ? ».
 
-1. **Lecture allégée** (DEC-0051) : `PROJECT.md` et `PROGRESS.md` en entier ; `DECISIONS.md` par `grep "^### DEC-"` (identifiant + titre) ; `CHANGELOG.md` par les dernières entrées `CHG-` ; `TASKS.md` par `grep "\- \[ \]"` (tâches ouvertes). Jamais de `Read` intégral de ces trois derniers fichiers à cette étape — le détail se lit normalement si une tâche en a besoin ensuite. Ajouter les fichiers d'extension présents selon le type. Si Knowledge est actif, lire `SUJETS.md` (s'il existe) puis `docs/INDEX.md` puis `docs/kb_governance.md` avant de descendre dans les niveaux. **Si le projet a des sujets** (`02_*/Sxx_*/`) : lancer d'abord `sh scripts/sync-progress.sh --check .` et, s'il est en retard, `sh scripts/sync-progress.sh .` ; le bloc « sujets » du `PROGRESS.md` racine est alors la vue d'ensemble, une ligne par sujet. Ne pas lire les progrès locaux à cette étape : c'est la reprise ciblée (Mode 2) qui descend dans un sujet.
+1. **Lecture allégée** (DEC-0051) : `PROJECT.md` et `PROGRESS.md` en entier ; `DECISIONS.md` par `grep "^### DEC-"` (identifiant + titre) ; `CHANGELOG.md` par les dernières entrées `CHG-` ; `TASKS.md` par `grep "\- \[ \]"` (tâches ouvertes). Jamais de `Read` intégral de ces trois derniers fichiers à cette étape — le détail se lit normalement si une tâche en a besoin ensuite. Ajouter les fichiers d'extension présents selon le type. S’il existe un dossier `01_context/`, lancer `sh scripts/check-project.sh --fiches .` avant d’en ouvrir une : s’il liste la fiche « Préférences » comme appliquée, la lire et suivre ses règles de dialogue sans les commenter. N’ouvrir les autres que pour rédiger. Ne jamais ouvrir un fichier qu’il dit hors du projet. Si Knowledge est actif, lire `SUJETS.md` (s'il existe) puis `docs/INDEX.md` puis `docs/kb_governance.md` avant de descendre dans les niveaux. **Si le projet a des sujets** (`02_*/Sxx_*/`) : lancer d'abord `sh scripts/sync-progress.sh --check .` et, s'il est en retard, `sh scripts/sync-progress.sh .` ; le bloc « sujets » du `PROGRESS.md` racine est alors la vue d'ensemble, une ligne par sujet. Ne pas lire les progrès locaux à cette étape : c'est la reprise ciblée (Mode 2) qui descend dans un sujet.
 2. Produire exactement ce bloc :
 
 ```text
@@ -71,7 +71,7 @@ Prochaine action : <depuis l'en-tête PROGRESS.md ou TASKS.md>
 Points de vigilance : <problèmes ouverts, actions à valider>
 ```
 
-3. **Vérifier la version de la méthode**, une fois par session, avant de proposer l'itération :
+3. **Vérifier la version de la méthode**, une fois par session, avant de proposer l'itération. **Si la séance interdit le réseau, ne pas lancer la commande** ni tenter un autre accès distant : dire que le contrôle est reporté, garder les vérifications locales, et ne rien enregistrer comme préférence du projet.
 
    ```sh
    sh scripts/check-update.sh .
@@ -102,10 +102,13 @@ Points de vigilance : <problèmes ouverts, actions à valider>
 
 Déclencheurs : « Où je range ça ? », un document arrive, une info doit être consignée, on démarre une feature.
 
-- **« Adapter mes outils » ou « Que puis-je faire ici ? »** → vérifier les sources dans `98_configuration/skills/`, les accès de l’agent courant, les limites déclarées et les refus actifs. Résumer ce qui fonctionne, ce qui manque et un geste utile. Suivre « Outils au cadrage » pour l’option demandée, sans relancer le cadrage. Pour « Montre-moi mes réglages », consulter aussi les refus du projet dans `PROGRESS.md`.
+- **« Adapter mes outils » ou « Que puis-je faire ici ? »** → vérifier les sources dans `98_configuration/skills/`, les accès de l’agent courant, les limites déclarées et les refus actifs. Résumer ce qui fonctionne, ce qui manque et un geste utile. Suivre « Outils au cadrage » pour l’option demandée, sans relancer le cadrage.
+- **« Montre-moi mes réglages »** (ou « mes préférences ») → les préférences de ce projet. Lancer d’abord `sh scripts/check-project.sh --reglages .` : consultation seule, le projet n’est pas modifié. Pour cette demande, ne rechercher aucune configuration du client, du compte ou du système. Puis suivre « Montrer les réglages » de [personnalisation.md](personnalisation.md).
+- **Préférences, contexte, style, identité visuelle, réglages** (« comment travailler avec moi », « au nom de qui j’agis », « écris comme moi », « ma charte », « mon logo », « montre-moi ce que ça donne », « reprends le style de… » ou « importe cette règle » (non disponible : le guide dit quoi répondre), « garde cela », « retire cette règle », « oublie… ») → suivre [personnalisation.md](personnalisation.md). Lire ce guide seulement pour ces demandes. Une consigne pour le texte en cours s’applique sans le charger ni rien enregistrer. Avant de rédiger au nom de quelqu’un, ou de rédiger ou relire un document, appliquer la fiche « Contexte » ou « Style » (et « Identité visuelle » avant de présenter un document) seulement si `--fiches` la liste comme appliquée.
+- **Reformuler un texte** → garder qui écrit à qui, l’acte (demander n’est pas confirmer), les faits et les engagements. Comparer à l’original avant de rendre, sans ajouter de date, de délai ni d’objectif.
 
 - **Une demande métier** (« les dépenses maison », « le dossier Untel ») → si `SUJETS.md` existe, y trouver le sujet canonique, l'ordre de lecture et la **source fraîche prioritaire** avant toute réponse. Ne jamais répondre depuis une synthèse sans avoir vérifié la source fraîche déclarée.
-- **Une information** → l'aiguiller selon la frontière des fichiers sacrés (tableau ci-dessus).
+- **Une information** → l'aiguiller selon la frontière des fichiers sacrés (tableau ci-dessus). Décision, cadrage, information métier, engagement, préférence, document validé ou changement substantiel d'un registre : montrer le changement et sa destination, attendre l'accord.
 - **Un document entrant** (PDF, email, pièce) → `00_inbox/` d'abord, puis classer dans le bon dossier numéroté. Renommer selon les conventions : minuscules, tirets, sans accents, daté `YYYY-MM-DD-...` si c'est un document daté.
 - **Un dossier racine à créer** (numéroté ou non) → vérifier d'abord dans `structures/*-tree.md` **du dépôt méthode** (ces fichiers ne sont pas copiés dans les projets) et sur le disque qu'aucun dossier canonique ou variante proche (singulier/pluriel, casse, accents, abréviation) n'existe déjà. Ne jamais inventer un nom au fil de l'eau ; les hooks refusent les quasi-doublons et les collisions de préfixe `NN_`, mais mieux vaut consulter le canon avant d'écrire.
 - **Un projet Life ou Hybrid dont la racine accumule des fichiers thématiques** (avertissement `hook-pre-write.sh`/`check-project.sh` à 5 fichiers `.md` ou plus sans dossier `02_*`, ou constat direct de plusieurs sujets de fond suivis en parallèle) → d'abord vérifier si un dossier `02_<autre-nom>` existe déjà (le projet est peut-être déjà organisé, juste sous un nom différent de la suggestion `02_sujets/`) et si le `DECISIONS.md` du projet documente déjà un choix de nom : si oui, ne rien reproposer, utiliser ce dossier tel quel. Sinon, dérouler la proposition :
@@ -157,7 +160,7 @@ Prochaine action : <...>
    - `PROGRESS.md` : refléter l'état réel **et** mettre à jour son bloc d'en-tête (`derniere_maj`, `prochaine_action`, `statut`). C'est une règle immuable. Réécrire les faits à leur place plutôt qu'ajouter un paragraphe daté, renvoyer à l'entrée `CHG-` sans la raconter, retirer ce qui est fait. Sur un sujet : d'abord le `PROGRESS.md` du sujet (en-tête compris), puis `sh scripts/sync-progress.sh .` pour projeter le parent ; son bloc « sujets » ne s'édite pas à la main.
    - `CHANGELOG.md` : lire l’heure locale avec `date '+CHG-%Y%m%d-%H%M'` avant l’écriture. Regrouper les changements du même lot. Ne jamais extrapoler l’heure depuis l’entrée précédente.
    - `DECISIONS.md` : `DEC-XXXX` pour toute décision structurante prise (contexte, options, choix, raison, conséquences).
-   - `TASKS.md` : cocher les tâches faites, ajouter celles qui apparaissent.
+   - `TASKS.md` : cocher les tâches faites (direct) ; ajouter celles qui apparaissent par `sh scripts/accord.sh`, montrées avant écriture, sans date ni critère que la personne n’a pas donnés.
    - Le sous-agent vérifie aussi la reprise à froid : « un agent qui ne lit que les fichiers pourrait-il reprendre ? » Si non, il complète PROGRESS avant de rendre la main.
 3. Une fois le sous-agent terminé, ajouter une courte mention de confirmation (ex. « PROGRESS.md, CHANGELOG.md à jour ») sans reprendre le contenu déjà donné dans le résumé.
 4. Lancer `sh scripts/check-project.sh --progres .`, avec les règles de l'étape 5 du Mode 1, sauf si la compaction a déjà été écartée pendant cette session. Pour une itération Code/Hybrid, lancer aussi `sh scripts/check-iteration.sh` (A4) et traiter les bloquants avant de déclarer la clôture : fichiers modifiés consignés ni dans PROGRESS.md ni dans CHANGELOG.md, PROGRESS périmé. Si `TEST_PLAN.md` existe, exécuter les commandes de validation qu'il déclare et consigner le résultat.
@@ -171,6 +174,8 @@ Pour un nouveau projet, utiliser le choix de [l’accueil](accueil.md) et demand
 1. Confirmer le dossier et le type avec la personne. Core pour le suivi simple, Life pour les démarches et preuves, Code pour le logiciel, Hybrid pour les deux. Knowledge complète chacun pour naviguer dans des sources denses.
 2. Sur accord et uniquement si nécessaire, suivre la méthode 1 de `docs/INSTALL-AGENT.md` du dépôt méthode. Depuis un clone local, `sh <REPO>/scripts/init-project.sh <chemin-projet> [--life] [--code] [--knowledge]`. Vérifier l’installation.
 3. Dérouler le parcours rapide ou guidé de `98_configuration/skills/my-project-os/accueil.md` jusqu’à la relecture. Cette procédure commune au mode 6 couvre les questions, les volets actifs, la pause et la fin (clôture par `scripts/close-onboarding.sh`, après accord). L’utilisateur peut toujours terminer en rapide ou compléter plus tard.
+
+La personnalisation est facultative et suit la section du même nom dans le guide d’accueil. Aucune fiche n’est créée à l’installation.
 
 ### Outils au cadrage
 
@@ -192,7 +197,7 @@ Suivre le protocole `docs/INSTALL-AGENT.md` du dépôt méthode, section « Mét
 2. **Classification** : rapprocher l'existant des fichiers sacrés, dossiers numérotés et extensions.
 3. **Proposition de mapping** présentée à l'humain, avec questions fermées. **Aucun déplacement avant validation** : la réorganisation est une action sensible.
 4. **Exécution** : greffe `--into-existing` (ne pose que les fichiers manquants), puis uniquement les déplacements validés. Si la greffe s’arrête, suspendre les déplacements et appliquer la rubrique « Compléter une installation ou résoudre un conflit de type » de `docs/INSTALL-AGENT.md`.
-5. **Accueil après greffe** — suivre [accueil.md](accueil.md) avec les éléments déjà recueillis. Si la greffe a déjà réussi, repartir ici. Demander uniquement ce qui manque et faire confirmer les déductions.
+5. **Accueil après greffe** — suivre [accueil.md](accueil.md) avec les éléments déjà recueillis. Les refus exprimés et les fiches existantes sont conservés. Si la greffe a déjà réussi, repartir ici. Demander uniquement ce qui manque et faire confirmer les déductions.
 6. **Outils** — appliquer la section « Outils au cadrage » pendant ce même parcours.
 7. **Rapport** — vérifier la sortie de l’accueil, sans doublon. Préciser les créations, les éléments conservés et les déplacements ou renommages vérifiés, y compris leur absence. Consigner ce rapport dans une entrée `CHG-` du `CHANGELOG.md`, avant la clôture par `scripts/close-onboarding.sh`, et exécuter `sh scripts/check-project.sh` (zéro bloquant attendu).
 8. **Paire d'instructions** : un projet adopté arrive souvent avec son propre `CLAUDE.md` ou son propre `AGENTS.md`, que la greffe conserve en le signalant. Lancer `sh scripts/check-project.sh --socle .` et, sur un code 2, proposer tout de suite l'alignement (section « Alignement de la paire d'instructions ») : tant qu'il n'est pas fait, les agents ne suivent pas les mêmes règles.
@@ -203,17 +208,25 @@ Déclencheurs : « y a-t-il une mise à jour de la méthode ? », « le projet e
 
 Workflow imposé, jamais raccourci :
 
-1. **Détecter** : `sh scripts/check-update.sh` depuis la racine du projet. S'il répond « à jour », s'arrêter là.
-2. **Auditer** : présenter à l'utilisateur, en langage simple, ce que chaque nouvelle version apporte (le script liste la section Releases distante), ce qui sera remplacé (artefacts méthode du manifest `.myprojectos/manifest` : hooks, skill, scripts de vérification, empreinte) et ce qui ne sera **jamais** touché (tout le contenu du projet).
+1. **Détecter** (jamais si la séance interdit le réseau : le dire et reporter) : `sh scripts/check-update.sh` depuis la racine du projet. S'il répond « à jour », s'arrêter là.
+2. **Auditer** : lancer l'aperçu, qui n'écrit rien :
+
+   ```sh
+   curl -fsSL https://raw.githubusercontent.com/Mediatros/MyProjectOS/main/install.sh \
+     | sh -s -- <chemin-projet> --apercu
+   ```
+
+   Présenter à partir de sa sortie les ajouts, remplacements, retraits, fichiers conservés et points à voir. Un fichier de la méthode modifié à la main figure parmi les remplacements : le dire. Présenter aussi, en langage simple, ce que chaque nouvelle version apporte (le script liste la section Releases distante), ce qui sera remplacé (artefacts méthode du manifest `.myprojectos/manifest` : hooks, skill, scripts de vérification, empreinte) et ce qui ne sera **jamais** touché (tout le contenu du projet, fiches de `01_context/` comprises).
 3. **Valider** : questions fermées (« veux-tu appliquer la mise à jour vX.Y.Z ? »). Sans oui explicite, rien ne s'applique.
-4. **Appliquer** :
+4. **Appliquer**, dans un terminal normal seulement. Dans un bac à sable, la mise à jour et le retour arrière sont refusés sans rien modifier : ne pas les contourner, donner à la personne la commande à lancer elle-même, puis vérifier après.
 
    ```sh
    curl -fsSL https://raw.githubusercontent.com/Mediatros/MyProjectOS/main/install.sh \
      | sh -s -- <chemin-projet> --update-method
    ```
 
-   Les anciens artefacts sont sauvegardés dans `99_archive/methode-avant-vX.Y.Z/`. **Sur le code 3**, des sujets n'ont pas de `PROGRESS.md` local et rien n'a été modifié : suivre la section « Migration vers les progrès locaux », puis reprendre ici.
+   Les anciens artefacts sont sauvegardés dans `99_archive/methode-avant-vX.Y.Z/`, sans jamais réécrire une sauvegarde existante. Pour revenir en arrière, sur demande et après accord, dans un terminal normal : `sh 99_archive/methode-avant-vX.Y.Z/RESTAURATION.sh` depuis la racine du projet (la sauvegarde la plus récente d'abord s'il y en a plusieurs). **Sur le code 3**, des sujets n'ont pas de `PROGRESS.md` local et rien n'a été modifié : suivre la section « Migration vers les progrès locaux », puis reprendre ici.
+   **`AGENTS.md` antérieur** : si la sortie propose un complément, l'expliquer en une phrase, montrer le fragment exact et l'ajouter seulement après un accord distinct, sans toucher aux règles du projet. « Pas maintenant » ne s'écrit nulle part. Sur un refus explicite et durable : `sh scripts/check-project.sh --refus "compléter AGENTS.md" .`, puis `sh scripts/accord.sh montrer` et `appliquer` après accord (jamais `--socle-refus`, qui ne le couvre pas). N’annoncer le refus consigné que si la commande le confirme. Si une mise à jour s’est interrompue (`check-project.sh` le dit), ne rien déclarer cohérent : relancer `--update-method` ou exécuter la `RESTAURATION.sh` indiquée. Un accueil déjà terminé n'est pas rouvert, et aucune fiche facultative n'est créée.
 5. **Vérifier et tracer** : `sh scripts/check-project.sh` sans bloquant, puis entrée `CHG-` dans le `CHANGELOG.md` du projet (« migration méthode vA.B.C → vX.Y.Z »). Si la sortie demande de relier le `PROGRESS.md` général aux sujets, appliquer la dernière section de la procédure de migration. La mise à jour change la version : un refus d'alignement consigné pour l'ancienne version ne vaut plus. Si `sh scripts/check-project.sh --socle .` rend le code 2, proposer l'alignement (section « Alignement de la paire d'instructions »), avec la même porte de sortie qu'au Mode 1. Puis `sh scripts/check-project.sh --progres .` : sur le code 2, proposer tout de suite la compaction, avec les règles de l'étape 5 du Mode 1.
 6. **Offrir le passage du parc de skills en mode portable**, une fois la mise à jour appliquée. Si le projet porte des skills ailleurs que dans `98_configuration/skills/` (dossiers d'agent, copies par agent, skills écrites pour une seule machine), le signaler et proposer la bascule, en expliquant le bénéfice en une phrase : une skill générique posée dans le catalogue devient utilisable par **tous** les agents du projet, avec une seule source à éditer et plus aucune copie qui dérive. Renvoyer vers `templates/skills/_squelette/` et vers le tableau de bord du parc (Mode 2). Si deux agents portent des variantes de la même skill, le dire : c'est le signal de les fusionner avant qu'elles ne divergent davantage. **Offrir, ne rien migrer d'autorité**, et ne pas reproposer à chaque session si l'utilisateur décline. Signaler aussi, une fois la mise à jour appliquée : une ancienne copie physique de `my-project-os` restée hors `98_configuration/skills/` au lieu du lien symbolique attendu ; un `AGENTS.md` de projet resté sur la formulation « Skills selon l'agent » au lieu de « Skills du projet » ; et, si la version de départ du projet était antérieure à `0.29.0`, l'absence de `97_gouvernance/README.md` (la migration ne le crée qu'une fois, au franchissement de ce seuil précis, pas à chaque mise à jour ultérieure).
 

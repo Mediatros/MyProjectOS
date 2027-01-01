@@ -18,7 +18,7 @@ Les règles vraiment non négociables vivent dans la couche hooks.
 
 ## Choix d'implémentation
 
-- **Runtime** : `sh` POSIX, sans dépendance obligatoire. Portable Mac et VPS (Hermès). Extraction JSON via `python3` ou `jq` si présents ; sinon le hook ne bloque rien (dégradation silencieuse, jamais de blocage du flux de travail).
+- **Runtime** : `sh` POSIX, sans dépendance obligatoire. Portable Mac et VPS (Hermès). Extraction JSON via `python3` ou `jq` si présents ; sinon le hook ne bloque rien (dégradation silencieuse), à l’exception de la garde des écritures, qui refuse certaines écritures sans `python3` (section 7).
 - **Portée** : par projet. Les scripts vivent dans `scripts/hooks/` du repo méthode ; ils sont câblés dans le `.claude/settings.json` de chaque projet, posé par `scripts/init-project.sh`. La config globale de l'utilisateur n'est pas touchée.
 - **Fermeté** : hybride. On bloque ce qui est clair et peu coûteux ; on avertit (sans bloquer) ce qui relève du jugement.
 - **Garde-fou** : tout hook ne s'active que si le dossier est un projet MyProjectOS (présence de `PROJECT.md`).
@@ -37,7 +37,7 @@ Les règles vraiment non négociables vivent dans la couche hooks.
   - espaces dans le nom de fichier ;
   - accents ou caractères non-ASCII dans le nom de fichier.
 - L'usage des minuscules pour les fichiers non sacrés reste une convention portée par la skill et la doc (trop de cas légitimes en majuscules pour bloquer).
-- **Limite assumée** : le hook ne couvre que l'outil `Write` de Claude Code. Un fichier créé par `Edit`, par une commande shell (`cp`, `mv`, redirection) ou par un autre agent échappe au contrôle en temps réel ; c'est `check-project.sh` (contrôle à la demande) qui rattrape ces cas. Étendre le matcher à `Edit` bloquerait la modification de fichiers existants mal nommés, ce qu'on ne veut pas.
+- **Limite assumée** : les règles de nommage et de placement ne s'appliquent qu'à l'outil `Write`. Un fichier créé par une commande shell (`cp`, `mv`, redirection) ou par un autre agent échappe au contrôle en temps réel ; c'est `check-project.sh` qui rattrape ces cas. Le hook est aussi câblé sur `Edit` et `Bash` pour la garde des écritures (§7), sans y appliquer le nommage : modifier un fichier existant mal nommé reste possible.
 
 ### 3. Placement — `hook-pre-write.sh` (même hook)
 - **Bloque** le cas évident : un document ou fichier binaire (`.pdf`, `.png`, `.eml`, `.docx`, `.xlsx`, `.zip`...) écrit directement à la racine du projet au lieu de `00_inbox/` ou d'un dossier numéroté.
@@ -58,6 +58,30 @@ Les règles vraiment non négociables vivent dans la couche hooks.
 - Origine : RETEX d'un projet Life sur la progression hiérarchique multi-sujets (DEC-0053). Le contrôle à la demande équivalent vit dans `check-project.sh`, section « 2quater ».
 - **Limite assumée** : couvre Claude Code seulement. Pour Hermès, Codex ou une édition à la main, ce sont les rituels de reprise et de clôture (`sh scripts/sync-progress.sh`) et, au choix du projet, un cron horaire qui tiennent le parent ; `check-project.sh` signale un parent en retard.
 
+### 7. Garde des écritures — `accord.sh`, `hook-pre-write.sh`, `hook-stop-progress.sh`
+
+Trois catégories (DEC-0067) : écritures techniques automatiques (parcours de l'accueil, marqueurs, métadonnées de progression), brouillons explicitement demandés (fichier neuf, sans écrasement), écritures durables après présentation et accord.
+
+- **Pendant l'accueil** : `Edit`, `Write` et les commandes du terminal qui créent, modifient, déplacent ou retirent un fichier du projet sont refusés. Exceptions : la copie de travail sous `.myprojectos/accord/brouillon/`, un fichier **neuf** sous `00_inbox/` ou `02_work/`, et tout ce qui est hors du projet. Les chemins sont résolus (liens symboliques, `..`, casse) ; une destination calculée illisible est refusée.
+- **En tout temps** : les quatre fiches de `01_context/` et l'état de l'accord ne s'écrivent pas directement ; une fiche ne se crée pas à la racine.
+- **Hors accueil** (DEC-0069) : un fichier existant sous `00_inbox/`, `02_work/`, `04_deliverables/` ou `05_correspondances/` (sujets compris) ne se remplace pas (`Write` qui perd une ligne, `Edit` qui en remplace plus de la moitié, écrasement par le terminal). Aucun texte nouveau n'entre dans `TASKS.md` directement : cocher, déplacer ou retirer une ligne existante reste permis.
+- **Suppressions** (DEC-0070, hors accueil) : un fichier non vide des dossiers de travail et d'archive (`00_inbox/`, `01_context/`, `02_work/`, `02_sujets/`, `03_documents/`, `04_deliverables/`, `05_correspondances/`, `06_preuves/`, `07_echeances/`, `08_modeles/`, `99_archive/`) ou un document `.md` hors suivi à la racine ne se supprime pas et ne sort pas du projet ; le déplacer vers un autre de ces dossiers reste permis. La suppression définitive revient à la personne.
+- **Journal** (DEC-0070) : une entrée de `CHANGELOG.md` écrite directement ne peut pas citer une tâche (`T1.2`) absente de toutes les listes ; `accord.sh montrer` le signale. Une affirmation sans identifiant n'est pas détectée.
+- **`accord.sh`** : `preparer` copie les fichiers visés, `montrer` affiche les différences exactes, `appliquer` écrit ces octets et rien d'autre, et refuse si la cible a changé depuis. Une fiche garde son nom canonique sous `01_context/` et son titre, son lien est ajouté à la proposition, et l'activation est vérifiée après écriture. Une proposition composée et non appliquée ne rejoint pas la suivante ; `abandonner <fichier>` en retire un fichier, que `--ecarte` ne suffit pas à exclure. Aucun document neuf n'est préparé à la racine. Un fichier nommé sans lien dans la tâche active ou le point de reprise compte comme livrable à la clôture, et un point de reprise qui le nomme sans le lier est refusé. Le hook Stop marque la proposition présentée seulement si chacune de ses lignes figure dans la réponse finale du tour ; `appliquer` et `close-onboarding.sh --apply` refusent sans cette marque.
+- **Protections absentes** (Claude Code) : hooks non déclarés, anciens, désactivés dans les réglages du projet, ou ni `python3` ni `jq` : `appliquer` et la clôture refusent en nommant la cause. Sans `python3`, le hook d'écriture refuse les écritures pendant l'accueil, sur les fiches, les dossiers de brouillons et `TASKS.md`.
+- **Fiches `preferences.md` et `style-ecriture.md`** : signature, adresse électronique, téléphone, lien, chemin, prix, date et adresse postale écrits sous leurs formes reconnaissables sont refusés par `accord.sh`. C'est une défense secondaire : une reformulation passe.
+- **Cadrage** : la clôture refuse une demande d'envoi, publication, paiement, signature ou suppression quand le périmètre l'exclut. Seules ces familles sont reconnues, dans la tâche active comme dans les tâches en attente, montrées avec la synthèse.
+
+**Limite connue : l'écrasement** (v0.37.0). Les fichiers de `03_documents/`, `06_preuves/`, `07_echeances/` et `08_modeles/` sont protégés contre la suppression reconnue, pas contre l'écrasement : `mv` ou `cp` vers un nom existant, redirection `>` et `Write` restent permis. Sur un nom déjà pris, l'assistant peut aussi choisir un autre nom ou un sous-dossier et ne l'annoncer qu'après l'action. Vérifier le nom de destination avant d'accepter un classement, et garder une copie des pièces importantes.
+
+**Ce n'est pas une isolation.** Un programme qui calcule ses chemins (script existant, code assemblant un nom de fichier) échappe à l'analyse. La marque prouve que le texte a figuré à l'écran, pas l'accord ni l'exactitude d'un fait. Elle ne prouve pas non plus qu'un brouillon a été demandé, ni qu'il ne suppose aucun fait. Les hooks désactivés hors des réglages du projet ne sont détectés qu'à l'absence de marque. Hors accueil, retirer ou déplacer `01_context/` et les commandes `git` visant une fiche sont aussi refusés ; les registres (`PROJECT.md`, `DECISIONS.md`, registres Life) reposent sur la consigne, comme le remplacement réparti en petites retouches successives. Codex et Hermès n'exécutent pas ces hooks : `accord.sh` y applique avec un avertissement, sans preuve de présentation.
+
+## Mise à jour interrompue
+
+`--update-method` essaie chaque destination avant d'écrire : un fichier verrouillé ou un dossier protégé arrête tout, projet inchangé. Pendant l'application, `.myprojectos/maj.encours` reste posé ; tant qu'il existe, `check-project.sh` rend un bloquant et `check-update.sh` ne répond pas « à jour ». La mise à jour et le retour arrière ne sont pris en charge que depuis un terminal normal : quand `SANDBOX_RUNTIME=1` (bac à sable de Claude Code, constaté sur 2.1.358), `--update-method` et `RESTAURATION.sh` refusent avant toute écriture et donnent la commande à lancer ; `--apercu` reste permis. La détection dépend de cette variable du client, les sondes restant en second filet ; les autres bacs à sable n'ont pas été essayés.
+
+Relancer `--update-method` termine la mise à jour en conservant la sauvegarde d'origine ; la `RESTAURATION.sh` de cette sauvegarde revient à l'état d'avant, et se relance si elle est elle-même coupée. Elle essaie elle aussi toutes ses destinations avant d'écrire.
+
 ## Câblage
 
 Le projet reste autonome, insensible à un déplacement ou à la disparition du repo méthode : `scripts/init-project.sh` copie les hooks dans `.claude/hooks/` du projet cible, puis écrit (ou fusionne) un `.claude/settings.json` qui les référence via `$CLAUDE_PROJECT_DIR` :
@@ -66,7 +90,7 @@ Le projet reste autonome, insensible à un déplacement ou à la disparition du 
 {
   "hooks": {
     "PreToolUse": [
-      { "matcher": "Write",
+      { "matcher": "Write|Edit|MultiEdit|Bash",
         "hooks": [{ "type": "command", "command": "sh \"$CLAUDE_PROJECT_DIR/.claude/hooks/hook-pre-write.sh\"" }] }
     ],
     "PostToolUse": [
@@ -115,7 +139,7 @@ Sortie : `[ok]` / `[!]` avertissement / `[X]` bloquant, puis un bilan. Code de s
 
 Depuis la racine du projet, `sh scripts/check-project.sh --accueil .` lit les deux types et la ligne **Accueil** de « Travail en cours » dans `PROGRESS.md`. Il renvoie 0 si le choix initial, le point de reprise ou la reprise normale peut être déterminé. Un code 1 signale un dossier incomplet, un type incohérent, une ligne ambiguë ou un guide requis manquant. Les exemples situés ailleurs, les choix d’outils et les gabarits inachevés ne déclenchent rien.
 
-Le contrôle complet avertit si le manifeste déclare `accueil.md` et que le guide manque ou est vide. Un accueil différé est un choix normal.
+Le contrôle complet avertit si le manifeste déclare `accueil.md` ou `personnalisation.md` et que le guide manque ou est vide. Un accueil différé est un choix normal.
 
 Lorsque le guide est installé, les deux contrôles vérifient aussi l'emplacement du repère. « Travail en cours » en double est signalé dans tous les cas. Son absence l'est quand une ligne Accueil subsiste ailleurs, ou quand `PROGRESS.md` suit encore le gabarit (délimiteur `sujets:debut` et au moins cinq des neuf titres). Quand le gabarit est reconnu et que « Travail en cours » figure une seule fois, le contrôle complet liste les autres rubriques disparues. Si « Travail en cours » manque, lui seul est nommé : les autres pertes apparaissent au contrôle suivant, une fois ce titre rétabli.
 
@@ -135,9 +159,11 @@ Le contrôle ne juge ni la qualité des réponses ni l’accord humain, vérifi�
 ```sh
 sh scripts/close-onboarding.sh --check .
 sh scripts/close-onboarding.sh --apply --attendu <empreinte> .
+sh scripts/close-onboarding.sh --parcours rapide|guidé .
+sh scripts/close-onboarding.sh --pause "point de reprise" [--parcours rapide|guidé] .
 ```
 
-`--check` ne modifie rien. Sur `PRET`, l'assistant présente le cadrage et demande l'accord. Après un accord explicite seulement, il lance la commande `--apply --attendu` affichée. Celle-ci ne modifie que `PROGRESS.md` (retrait de la ligne Accueil, date) et `CHANGELOG.md` (entrée de clôture), avec un verrou temporaire.
+`--check` ne modifie pas le projet ; sous Claude Code, il note la synthèse attendue sous `.myprojectos/accord/`. `--parcours` n'écrit que le parcours. `--pause` n'écrit rien dans le projet : il prépare la ligne dans la copie de travail d'`accord.sh`, à montrer puis à appliquer après accord. Sur `PRET`, l'assistant présente le cadrage et demande l'accord. Après un accord explicite seulement, il lance la commande `--apply --attendu` affichée. Celle-ci ne modifie que `PROGRESS.md` (retrait de la ligne Accueil, date) et `CHANGELOG.md` (entrée de clôture), avec un verrou temporaire.
 
 En adoption, `sh scripts/check-project.sh --accueil .` liste les documents existants à lire. `--check` affiche un bloc « À comparer » (objectifs, critères, tâche, livrable, outils) : la personne le relit avant de valider, car la commande ne juge pas le sens.
 
@@ -150,7 +176,7 @@ En adoption, `sh scripts/check-project.sh --accueil .` liste les documents exist
 | `SANS_ACCUEIL` | 3 | Aucune clôture à faire |
 | `ERREUR` | 1 | Usage, accès, clôture concurrente ou interrompue à reprendre |
 
-Le code 0 ne suffit donc pas : seuls `CLOTURE` et `DEJA_CLOTURE` annoncent la fin. L'empreinte couvre `PROJECT.md`, `PROGRESS.md`, `TASKS.md` et les livrables liés dans la tâche active. Si l'un d'eux change, relancer `--check`, présenter la différence et redemander l'accord.
+Le code 0 ne suffit donc pas : seuls `CLOTURE` et `DEJA_CLOTURE` annoncent la fin. L'empreinte couvre `PROJECT.md`, `PROGRESS.md`, `TASKS.md` les livrables liés dans la tâche active, les fiches de personnalisation reconnues et les liens directs de « Références de personnalisation ». Si l'un d'eux change, relancer `--check`, présenter la différence et redemander l'accord.
 
 **Après une interruption**, le verrou `.myprojectos/cloture.encours` peut rester en place. Relancer `--check` et suivre sa consigne : il répond `PRET` si l'accueil est encore ouvert, ou `ERREUR` avec la commande `--apply` à reprendre si la ligne Accueil est déjà retirée. Si le verrou désigne un processus actif ou une autre machine, attendre. Ne le supprimer à la main qu'après avoir vérifié que ce processus n'existe plus, ou quand le message le demande, après examen des fichiers avec la personne. Dans ce cas d'interruption, `--accueil` renvoie 1 si la ligne est retirée, et 0 avec un message si elle est encore là.
 
@@ -159,6 +185,18 @@ Limites :
 - un assistant qui ignore à la fois la commande et le contrôle `--accueil` peut encore annoncer un succès erroné ;
 - l'empreinte prouve que les fichiers n'ont pas changé depuis la relecture, elle ne prouve aucun consentement ;
 - aucune garantie universelle : les contrôles portent sur la forme, pas sur l'exactitude du cadrage.
+
+## Personnalisation : ce que les contrôles voient
+
+Les fiches `01_context/preferences.md`, `contexte.md`, `style-ecriture.md` et `identite-visuelle.md` sont facultatives : leur absence n'est jamais signalée. Le contrôle complet avertit, sans bloquer, quand un lien Markdown désigne l'une d'elles et ne mène à rien : dans `PROJECT.md`, `PROGRESS.md` ou une fiche. Les liens de la section « Références de personnalisation » de `PROJECT.md` et ceux écrits dans une fiche sont tous vérifiés. Aucun contenu ni chemin libre n'est affiché.
+
+`apercu-document.sh` habille un texte figé en un fichier HTML autonome, sans le réécrire. Il refuse avant lecture tout chemin qui mène hors du projet, n'écrase aucune sortie, échappe le texte, n'embarque qu'un logo PNG et une police locale, et affiche dans l'aperçu chaque ressource manquante ou règle non appliquée. Il contrôle la forme des ressources (signature), pas leur intégrité : un fichier abîmé peut ne pas s'afficher. Il ne décide ni des règles à appliquer ni de l'accord à obtenir : le guide `personnalisation.md` le demande à l'assistant.
+
+En adoption, `--accueil` ne liste pas les fiches reconnues à leur titre comme documents à lire d'office. Un homonyme au contenu différent reste listé.
+
+Non couverts : le respect des réglages par l'assistant, leur exactitude, l'accord de la personne. La commande de clôture inclut les fiches reconnues et les références directes dans son empreinte tant que l'accueil est ouvert : une modification entre l'aperçu et l'accord fait refuser la clôture. Hors accueil, rien ne les surveille.
+
+`--update-method` livre le guide mais ne réécrit pas l'`AGENTS.md` d'un projet existant : il affiche le fragment que l'assistant propose, sous accord. La section « Personnalisation » qu'un nouveau projet reçoit n'y figure donc pas : la lecture des préférences au démarrage repose alors sur la skill `my-project-os`. Un agent qui ne la lit pas les ignore. De même, l’aiguillage de « Montre-moi mes réglages » vers les préférences du projet ne figure, pour ces projets, que dans la skill. C’est une consigne : elle ne garantit pas l’isolation et n’empêche pas un agent de chercher hors du projet. Seules les permissions du client le font.
 
 ## Garde-fou Git destructif — `hook-pre-git.sh` (PreToolUse `Bash`, optionnel Code/Hybrid)
 
@@ -227,3 +265,7 @@ Depuis le plan Pro Workflow (A6, CHG-20260822-2354), `check-project.sh` expose l
 - **Laisser passer** : sortir en code 0 sans rien émettre.
 
 Cible Claude Code v2.1+.
+
+## Lecture bornée au projet (v0.37.0)
+
+`check-project.sh`, `close-onboarding.sh`, `sync-progress.sh` et `check-update.sh` vérifient le chemin réel (liens symboliques et dossiers parents suivis) avant d’ouvrir un fichier. Un fichier de la méthode lié hors du projet arrête la commande sans être lu ; une fiche, un sujet ou une zone liés hors du projet sont signalés sans être lus. Limites : liens physiques, fichier remplacé entre la vérification et la lecture, `init-project.sh`, `sujet.sh`, hooks et lectures faites directement par l’assistant.

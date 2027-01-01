@@ -24,13 +24,15 @@ Le suivi courant repose sur `TASKS.md`. Aucun service tiers à proposer par déf
 
 À partir de la v0.36.0, la clôture passe par `close-onboarding.sh`, sans changer la conversation avec la personne : lancer `sh scripts/close-onboarding.sh --check .`, relire, demander l'accord explicite, puis seulement lancer la commande `--apply --attendu <empreinte> .` affichée. N'annoncer la fin que sur `CLOTURE` ou `DEJA_CLOTURE` et restituer le bilan affiché. Si la commande est absente, le dire, proposer la mise à jour de la méthode et laisser l'accueil ouvert. États, reprise après interruption et limites : [enforcement](enforcement.md#clore-laccueil--close-onboardingsh).
 
+La personnalisation (préférences, contexte, style d’écriture, identité visuelle) est facultative : aucune fiche n’est créée à l’installation. Suivre `personnalisation.md` quand la personne la demande ou au moment prévu par le guide d’accueil.
+
 Après la pose, garder le choix et les réponses validées. Passer au guide livré dans `98_configuration/skills/my-project-os/accueil.md`, même si l’agent ne découvre pas les skills automatiquement. Le choix reste ouvert si la personne a seulement demandé l’installation.
 
 Pour un projet déjà équipé, consulter la ligne **Accueil** de « Travail en cours » dans `PROGRESS.md`. Depuis la v0.35.0, `sh scripts/check-project.sh --accueil .` indique en lecture seule si le choix reste à faire, si une question attend ou si le projet suit la reprise normale. Exécuter depuis la racine du projet. Une mise à jour ne démarre aucun entretien.
 
 ## Ce que tu reçois
 
-Quelle que soit la méthode, `install.sh` pose la skill assistant `my-project-os` en source unique dans `98_configuration/skills/my-project-os/` (`SKILL.md` et son guide `accueil.md`), au même titre que toute autre skill du catalogue du projet. Il pose aussi deux liens symboliques relatifs, hors manifest, recréés idempotemment à chaque exécution :
+Quelle que soit la méthode, `install.sh` pose la skill assistant `my-project-os` en source unique dans `98_configuration/skills/my-project-os/` (`SKILL.md` et ses guides `accueil.md` et `personnalisation.md`, avec la commande d’aperçu `scripts/apercu-document.sh`), au même titre que toute autre skill du catalogue du projet. Il pose aussi deux liens symboliques relatifs, hors manifest, recréés idempotemment à chaque exécution :
 
 - `.claude/skills/my-project-os -> ../../98_configuration/skills/my-project-os` (Claude Code) ;
 - `.agents/skills/my-project-os -> ../../98_configuration/skills/my-project-os` (Codex).

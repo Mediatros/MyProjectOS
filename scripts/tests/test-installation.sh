@@ -1,6 +1,8 @@
 #!/bin/sh
 # Créations et greffes dans des dossiers jetables, sans accès réseau.
 set -eu
+unset SANDBOX_RUNTIME # la maintenance est refusée en bac à sable (DEC-0068)
+unset CLAUDECODE # sans client : la preuve de présentation est testée dans test-accueil.sh
 REPO=$(CDPATH='' cd -- "$(dirname -- "$0")/../.." && pwd)
 TMP=$(mktemp -d 2>/dev/null || mktemp -d -t myprojectos-installation)
 trap 'rm -rf "$TMP"' EXIT
@@ -158,4 +160,68 @@ assert_type "$p" Core
 mkdir -p "$HOME/.claude/skills/courrier-manuscrit"
 sh "$p/scripts/check-project.sh" "$p" > "$TMP/check.log"
 grep -q '\[!\].*courrier-manuscrit.*copie personnelle' "$TMP/check.log"
+# Mise à jour interrompue : jamais « cohérent », reprise ou retour sans perte.
+M="$TMP/Maj"
+init_project "$M"
+M=$(CDPATH='' cd -- "$M" && pwd -P)
+vieillir() {
+    for f in .claude/hooks/hook-stop-progress.sh 98_configuration/skills/my-project-os/SKILL.md scripts/sujet.sh scripts/check-project.sh; do
+        printf '\n# ancienne version\n' >> "$M/$f"
+    done
+    printf '0.36.0\n' > "$M/VERSION"
+    sed 's/^version=.*/version=0.36.0/' "$M/.myprojectos/manifest" > "$TMP/m" && cp "$TMP/m" "$M/.myprojectos/manifest"
+    sed 's/^version_methode:.*/version_methode: 0.36.0/' "$M/PROJECT.md" > "$TMP/m" && cp "$TMP/m" "$M/PROJECT.md"
+}
+etat() { (cd "$M" && find . -path ./99_archive -prune -o -type f -exec cksum {} + && find . -type l) | LC_ALL=C sort -k3; }
+maj() { sh "$REPO/scripts/init-project.sh" "$M" --update-method > "$TMP/maj.log" 2>&1; }
+echec() { echo "ÉCHEC : $1" >&2; cat "$TMP/maj.log" "$TMP/check.log" >&2; exit 1; }
+vieillir
+etat > "$TMP/avant"
+for bloque in .claude/hooks/hook-stop-progress.sh .claude/hooks PROJECT.md; do
+    droits=u+w
+    chmod a-w "$M/$bloque"
+    if maj; then echec "mise à jour malgré $bloque verrouillé"; fi
+    chmod "$droits" "$M/$bloque"
+    etat | cmp -s - "$TMP/avant" || echec "écriture avant l'arrêt ($bloque)"
+done
+[ ! -d "$M/99_archive" ] || echec "sauvegarde créée malgré le refus"
+echo "OK - fichier ou dossier protégé : arrêt avant toute écriture"
+
+# Coupures en cours d'application, simulées par cp ou mv défaillant.
+mkdir "$TMP/panne"
+for c in cp mv; do
+    printf '#!/bin/sh\nfor a; do d=$a; done\n[ "$d" != "$PANNE" ] || exit 1\nexec %s "$@"\n' "$(command -v $c)" > "$TMP/panne/$c"
+    chmod +x "$TMP/panne/$c"
+done
+cp -Rp "$M" "$TMP/Maj-origine"
+for point in 98_configuration/skills/my-project-os/SKILL.md .claude/hooks/hook-stop-progress.sh VERSION PROJECT.md; do
+    for issue in reprise retour; do
+        rm -rf "$M"; cp -Rp "$TMP/Maj-origine" "$M"
+        if (PANNE="$M/$point" PATH="$TMP/panne:$PATH" maj); then echec "coupure non simulée ($point)"; fi
+        if sh "$M/scripts/check-project.sh" "$M" > "$TMP/check.log" 2>&1; then echec "état incomplet déclaré valide ($point)"; fi
+        grep -q 'mise à jour interrompue' "$TMP/check.log" || echec "interruption non dite ($point)"
+        if grep -q 'empreinte cohérente\|projet cohérent\|: cohérent' "$TMP/check.log"; then echec "diagnostic cohérent ($point)"; fi
+        sauvegarde=$(sed -n 's/^sauvegarde=//p' "$M/.myprojectos/maj.encours")
+        if [ "$issue" = reprise ]; then
+            maj || echec "reprise ($point)"
+            [ ! -e "$M/.myprojectos/maj.encours" ] || echec "marque restée"
+            [ "$(find "$M/99_archive" -maxdepth 1 -name 'methode-avant-*' | wc -l | tr -d ' ')" = 1 ] || echec "seconde sauvegarde : retour vers un état incomplet"
+            sh "$M/scripts/check-project.sh" "$M" > "$TMP/check.log" 2>&1 || echec "contrôle après reprise"
+        fi
+        (cd "$M" && sh "$sauvegarde/RESTAURATION.sh") > "$TMP/maj.log" 2>&1 || echec "retour ($point, $issue)"
+        etat | cmp -s - "$TMP/avant" || echec "état initial non retrouvé ($point, $issue)"
+    done
+done
+echo "OK - coupure à quatre points : détectée, reprise et retour à l'identique"
+
+rm -rf "$M"; cp -Rp "$TMP/Maj-origine" "$M"
+maj || echec "mise à jour"
+sauvegarde=$(cd "$M" && ls -d 99_archive/methode-avant-v0.36.0)
+if (cd "$M" && PANNE="VERSION" PATH="$TMP/panne:$PATH" sh "$sauvegarde/RESTAURATION.sh") > "$TMP/maj.log" 2>&1; then echec "coupure de restauration non simulée"; fi
+if sh "$M/scripts/check-project.sh" "$M" > "$TMP/check.log" 2>&1; then echec "restauration incomplète déclarée valide"; fi
+grep -q 'restauration interrompue' "$TMP/check.log" || echec "restauration interrompue non dite"
+if maj; then echec "mise à jour sur restauration interrompue"; fi
+(cd "$M" && sh "$sauvegarde/RESTAURATION.sh") > "$TMP/maj.log" 2>&1 || echec "restauration relancée"
+etat | cmp -s - "$TMP/avant" || echec "état initial après restauration relancée"
+echo "OK - restauration interrompue : détectée puis terminée"
 echo "Installation : tous les cas sont passés."

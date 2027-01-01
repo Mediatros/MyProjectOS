@@ -14,11 +14,17 @@ set -u
 
 TARGET=${1:-.}
 cd "$TARGET" || exit 1
+RACINE=$(pwd -P)
 
 BLOCKS=0
 WARNS=0
 
 allow_file=".myprojectos/secrets-allow"
+# Liste d'exceptions ignorée si elle mène hors du projet : jamais lue dehors.
+if [ -L "$allow_file" ] || { [ -e "$allow_file" ] &&
+    case "$(CDPATH='' cd -P -- .myprojectos && pwd -P)/" in "$RACINE"/*) false ;; *) true ;; esac; }; then
+    allow_file=/dev/null/aucun
+fi
 is_allowed() {
     [ -f "$allow_file" ] && grep -qxF "$1" "$allow_file"
 }
@@ -32,6 +38,10 @@ for f in $FILES; do
     case "$f" in
         *.png|*.jpg|*.jpeg|*.gif|*.zip|*.pdf|*.docx|*.xlsx|*.pptx|*.ico|*.woff*|*.mp4|*.mp3) continue ;;
     esac
+    # Aucun lien symbolique suivi, ni dossier menant hors du projet : une cible
+    # interne est examinée à sa propre place.
+    [ ! -L "$f" ] || continue
+    case "$(CDPATH='' cd -P -- "$(dirname -- "$f")" 2>/dev/null && pwd -P)/" in "$RACINE"/*) ;; *) continue ;; esac
     [ -f "$f" ] || continue
 
     is_allowed "$f" && continue

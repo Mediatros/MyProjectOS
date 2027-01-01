@@ -35,6 +35,15 @@ if [ ! -f "$TARGET/PROJECT.md" ]; then
     exit 1
 fi
 
+# Aucune lecture si un fichier de la méthode sort du projet.
+CONTROLE="$(dirname -- "$0")/check-project.sh"
+if [ -f "$CONTROLE" ]; then sh "$CONTROLE" --perimetre "$TARGET" || exit 1; fi
+
+if [ -e "$TARGET/.myprojectos/maj.encours" ]; then
+    echo "[!] Mise à jour ou restauration interrompue : projet incomplet. Lancer sh scripts/check-project.sh . et suivre sa consigne."
+    exit 10
+fi
+
 # --- Version du projet ---------------------------------------------------------
 PRJ=$(sed -n 's/^version_methode:[[:space:]]*//p' "$TARGET/PROJECT.md" | head -n 1 | tr -d '[:space:]')
 if [ -z "$PRJ" ] || [ "$PRJ" = "<VERSION>" ]; then
@@ -47,7 +56,11 @@ if [ -z "$PRJ" ]; then
 fi
 
 # --- Version distante et CHANGELOG distant --------------------------------------
-TMP=$(mktemp -d 2>/dev/null || mktemp -d -t mposcu)
+_base=${TMPDIR:-/tmp}
+TMP=$(mktemp -d "${_base%/}/myprojectos-maj.XXXXXXXX" 2>/dev/null) || {
+    echo "[!] Dossier temporaire impossible à créer sous $_base : contrôle non exécuté." >&2
+    exit 1
+}
 cleanup() { rm -rf "$TMP"; }
 trap cleanup EXIT INT TERM
 
@@ -124,7 +137,9 @@ else
     done
 fi
 echo ""
+echo "Aperçu sans écriture :"
+echo "  curl -fsSL $RAW_BASE/install.sh | sh -s -- \"$TARGET\" --apercu"
 echo "Pour appliquer (après validation humaine) :"
 echo "  curl -fsSL $RAW_BASE/install.sh | sh -s -- \"$TARGET\" --update-method"
-echo "Les anciens artefacts sont sauvegardés dans 99_archive/methode-avant-v$PRJ/ avant remplacement."
+echo "Les anciens artefacts sont sauvegardés dans 99_archive/methode-avant-v$PRJ/ avant remplacement, avec RESTAURATION.sh."
 exit 10

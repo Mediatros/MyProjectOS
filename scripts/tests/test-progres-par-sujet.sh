@@ -5,6 +5,7 @@
 # les contrôles de check-project.sh et check-iteration.sh (DEC-0053).
 # POSIX sh. Rejoué en CI.
 set -u
+unset SANDBOX_RUNTIME # la maintenance est refusée en bac à sable (DEC-0068)
 
 REPO=$(CDPATH='' cd -- "$(dirname -- "$0")/../.." && pwd)
 TMPDIR=$(mktemp -d 2>/dev/null || mktemp -d -t myprojectos-sujets)
@@ -187,11 +188,11 @@ P5="$TMPDIR/p-sans-sujet"
 sh "$REPO/scripts/init-project.sh" "$P5" --life >/dev/null 2>&1
 mkdir -p "$P5/02_travail/Notes" "$P5/02_sujets/Divers"
 rc=0; sh "$REPO/scripts/init-project.sh" "$P5" --update-method >"$TMPDIR/n.out" 2>&1 || rc=$?
-check "migration : sans sujet et dossiers 02_* hors Sxx_, mise à jour normale" "test $rc -eq 0 && grep -q 'Artefacts rafraîchis' '$TMPDIR/n.out'"
+check "migration : sans sujet et dossiers 02_* hors Sxx_, mise à jour normale" "test $rc -eq 0 && grep -Eq 'Artefacts rafraîchis|déjà à jour' '$TMPDIR/n.out'"
 
 cp "$TMPDIR/s02.md" "$F3"
 rc=0; sh "$REPO/scripts/init-project.sh" "$P3" --update-method >"$TMPDIR/c.out" 2>&1 || rc=$?
-check "migration : sujets complets, mise à jour normale" "test $rc -eq 0 && grep -q 'Artefacts rafraîchis' '$TMPDIR/c.out'"
+check "migration : sujets complets, mise à jour normale" "test $rc -eq 0 && grep -Eq 'Artefacts rafraîchis|déjà à jour' '$TMPDIR/c.out'"
 c1=$(cksum "$P3/PROGRESS.md" "$F3")
 rc=0; sh "$REPO/scripts/init-project.sh" "$P3" --update-method >/dev/null 2>&1 || rc=$?
 c2=$(cksum "$P3/PROGRESS.md" "$F3")

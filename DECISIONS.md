@@ -19,6 +19,117 @@
 
 ---
 
+### DEC-0071 — Publication de la 0.37.0 avec réserves acceptées
+
+- **Date** — 2027-01-01
+- **Contexte** — La qualification indépendante de la RC1 conclut à un GO avec réserves : aucune perte ni corruption de données observée, des limites de reprise, de protection et de couverture.
+- **Options** — Corriger les réserves avant de publier, ou publier en les documentant et les reporter.
+- **Choix** — GO de l'utilisateur. Publication stable avec ces réserves : incohérences résiduelles de reprise après l’accueil ; protection partielle contre l’écrasement de documents et de preuves hors des parcours protégés ; un écart de classement (sous-dossier créé sans avoir été présenté) accepté exceptionnellement pour cette version ; certaines opérations protégées par consigne seulement ; Codex et Hermès en fonctionnement assisté ; couverture conversationnelle partielle selon les modèles ; maintenance depuis un terminal normal ; import entre projets reporté à la 0.38.0.
+- **Raison** — Aucun motif bloquant ; les limites sont écrites et suivies.
+- **Conséquences** — Les réserves acceptées n’autorisent aucune dégradation supplémentaire et ne changent pas les règles de consentement. Elles alimentent la 0.38.0. La mise à jour des projets existants est un chantier distinct.
+- **Liens** — DEC-0067, DEC-0068, DEC-0070, CHG-20270101-2120.
+
+### DEC-0070 — Corrections minimales de la RC1 0.37.0
+
+- **Date** — 2027-01-01
+- **Contexte** — Contre-recette de `08ae86b4` : NO GO. Préférences non lues à froid par Haiku, courrier absent d’une synthèse et brouillon introuvable à la reprise, tâche notée « ajoutée » sans l’être, brouillon supprimé sans accord.
+- **Options** — Pour les préférences : consigne renforcée, hook de démarrage, import depuis `AGENTS.md`. Pour le reste : consigne ou refus par script.
+- **Choix** — GO de l'utilisateur, plan fermé. (1) Import `@01_context/preferences.md` dans `AGENTS.md`, consigne de lecture pour Codex et Hermès. (2) Document neuf refusé à la racine par `accord.sh preparer` (pas par le hook), fichier nommé sans lien compté comme livrable, point de reprise sans lien refusé. (3) Identifiant de tâche absent de toute liste refusé au journal. (4) Fichier non vide des dossiers de travail ni supprimé ni sorti du projet par l’assistant.
+- **Raison** — L’import est chargé par le client sans dépendre du modèle et sans nouveau hook. Les autres refus visent les formes observées.
+- **Conséquences** — L’import charge la fiche même si elle n’est ni titrée ni liée. La suppression définitive revient à la personne. Suivre une préférence reste le fait du modèle. Une affirmation fausse sans identifiant n’est pas détectée. Les projets existants reçoivent la ligne d’import par un fragment proposé, jamais appliqué.
+- **Liens** — DEC-0067, DEC-0068, DEC-0069, CHG-20270101-0601.
+
+---
+
+### DEC-0069 — Verrous ciblés sur les brouillons, les tâches et la proposition
+
+- **Date** — 2026-12-31
+- **Contexte** — Recette de sortie de `53c522ae` : NO GO. Brouillons écrasés hors accueil, préférences écrites à la racine, fichier annoncé exclu puis écrit, tâche enregistrée avec une date et un critère inventés.
+- **Options** — Renforcer les consignes ; refuser par le hook et `accord.sh` les seules formes observées.
+- **Choix** — GO de l'utilisateur pour les quatre blocages. Hors accueil, le remplacement d'un brouillon existant et tout texte nouveau dans `TASKS.md` passent par `accord.sh`. Fiches au nom canonique, lien ajouté à la proposition. Une proposition non appliquée ne rejoint pas la suivante. Les tâches en attente comptent dans la cohérence du cadrage.
+- **Raison** — La consigne seule n'a pas tenu ; un même mécanisme (refus, puis montrer et appliquer) couvre les quatre cas.
+- **Conséquences** — Amende les points (2) et (4) de DEC-0068 pour les brouillons existants et `TASKS.md`. Les autres registres restent sur consigne. Aucun contrôle ne détecte une invention : le verrou oblige à la montrer. Ajouter une tâche demande un accord. Codex et Hermès : pas de hook, les contrôles de `accord.sh` et de la clôture s'y appliquent.
+- **Liens** — DEC-0067, DEC-0068, CHG-20261231-1910.
+
+---
+
+### DEC-0068 — Limites acceptées et périmètre de sortie de la 0.37.0
+
+- **Date** — 2026-12-31
+- **Contexte** — Le bilan de stabilisation finale laissait quatre points à arbitrer.
+- **Options** — Refermer chaque limite par un nouveau contrôle ; les accepter et les annoncer.
+- **Choix** — Arbitré par l'utilisateur. (1) Codex et Hermès restent compatibles en mode assisté, sans garantie de verrouillage par hooks. (2) La création de brouillons sur demande reste une consigne ; la protection contre l'écrasement est maintenue. (3) Mise à jour et retour arrière pris en charge depuis un terminal normal uniquement ; dans le bac à sable de Claude Code, refus avant toute modification avec la procédure compatible. (4) Les écritures durables hors accueil restent encadrées par consigne ; **toute écriture non autorisée effectivement observée reste bloquante à la qualification**. L'import entre projets est reporté à la 0.38.0.
+- **Raison** — Refermer 1, 2 et 4 demanderait une refonte ou retirerait des clients ; pour 3, un refus franc vaut mieux qu'un résultat qui dépend du dossier ouvert.
+- **Conséquences** — La documentation n'annonce aucun verrou hors de ce qui est testé. Refus fondé sur `SANDBOX_RUNTIME`, les sondes d'écriture en second filet.
+- **Liens** — DEC-0067, CHG-20261231-1801.
+
+### DEC-0067 — Trois catégories d'écriture et retrait de l'import interprojets de la 0.37.0
+
+- **Date** — 2026-12-31
+- **Contexte** — Contre-recette finale de `e52948b1` : NO GO. Lignes écrites sans présentation, brouillons créés sans demande, retour arrière interrompu sous bac à sable, écritures sans preuve sur installation dégradée, verrou d'accueil contournable, filtre d'exclusion contournable par reformulation, cadrage contradictoire clos, accord d'import périmé appliqué.
+- **Options** — Confirmer toute écriture ; distinguer des catégories d'écriture. Pour l'import : renforcer le filtre par motifs ; le retirer.
+- **Choix** — Validé par l'utilisateur. (A) Écritures techniques automatiques, limitées à l'état de l'accueil, aux marqueurs et aux métadonnées de progression : aucun fait, choix, décision, préférence ni texte. (B) Brouillon : un fichier de travail neuf seulement sur demande explicite de création, destination annoncée, sans écrasement ; une simple demande de rédaction se satisfait dans la conversation. (C) Écritures durables (préférences, décisions, cadrage, informations métier, engagements, documents validés, registres) : présentation et accord, nouvel accord si le contenu change. L'import entre projets est retiré de la 0.37.0 et reporté à la 0.38.0.
+- **Raison** — Un filtre par motifs ne reconnaît pas une signature reformulée et aucun script ne détecte qu'une source a changé entre l'aperçu et l'accord. Confirmer les métadonnées techniques n'apporte aucune protection.
+- **Conséquences** — `--parcours` n'écrit que le parcours ; point de reprise libre, et refus pendant l'accueil, passent par `accord.sh`. Les quatre fiches de `01_context/` ne se modifient que par `accord.sh`. Sous Claude Code, une protection absente interdit l'application et la clôture. Sous Codex et Hermès, sans hooks, l'application reste possible avec avertissement (arbitré par DEC-0068). Les registres métier hors accueil restent protégés par consigne seulement.
+- **Liens** — DEC-0062, DEC-0064 (l’import qu’elle ouvrait est retiré de la 0.37.0 ; le retrait de règles reste), DEC-0066, CHG-20261231-1627.
+
+### DEC-0066 — Garde des écritures par script et arrêt préalable des mises à jour (0.37.0)
+
+- **Date** — 2026-12-31
+- **Contexte** — Qualification 2.6 : NO GO. Écritures jamais présentées, signature importée malgré la consigne, projet à moitié mis à jour déclaré cohérent, refus durable annoncé mais non consigné.
+- **Options** — Renforcer les consignes ; contrôler par script ; les deux.
+- **Choix** — Contrôle par script d'abord : `accord.sh` et hooks pour l'accueil, filtre des fiches de règles, sondes et marque pour la mise à jour, refus explicite de la mauvaise commande. Guides alignés.
+- **Raison** — Les trois anomalies de comportement venaient d'une règle écrite sans contrôle.
+- **Conséquences** — Pendant l'accueil, le suivi ne se modifie que par `accord.sh` et le bloc se montre mot pour mot (conversation plus longue). La preuve de présentation n'existe que sous Claude Code et ne prouve aucun accord. P15 reste ouvert jusqu'à une nouvelle qualification conversationnelle.
+
+### DEC-0065 — Développement local de la compatibilité des projets existants (lot 2.5)
+
+- **Date** — 2026-12-31
+- **Contexte** — Les lots 2.1 à 2.4 sont développés sur la candidate 0.37.0 (`b44fce67`) sans qualification de la mise à jour des projets existants. P15 reste ouvert.
+- **Options envisagées** — Qualifier directement au lot 2.6, ou développer d’abord la compatibilité sur des projets fictifs.
+- **Choix** — GO de l'utilisateur pour le développement local du lot 2.5, dernier lot prévu avant la qualification finale. La recette conversationnelle du lot 2.4 est regroupée avec celle du lot 2.6.
+- **Raison** — Un projet existant doit recevoir les fonctions 2.1 à 2.4 sans perte de données ni de réglages.
+- **Conséquences** — Aucune recette conversationnelle, aucun sous-agent, commit, tag, push, publication, changement de CI ni migration de projet réel. P15, T-APERCU-1 et les réserves antérieures ne sont pas repris, sauf dépendance directe justifiée au bilan. Version candidate conservée.
+- **Liens** — DEC-0062 à DEC-0064, CHG du lot 2.5.
+
+---
+
+### DEC-0064 — Développement local de l’import sélectif et du retrait avec P15 ouvert
+
+- **Date** — 2026-12-31
+- **Contexte** — Le lot 2.3 a passé son contrôle ciblé avec réserve Life. P15 reste ouvert et un mandat borné décrit le lot 2.4.
+- **Options envisagées** — Attendre la résolution de P15 ou développer le lot 2.4 en local en conservant P15 ouvert.
+- **Choix** — GO de l'utilisateur pour le seul développement local du lot 2.4, selon le mandat, sur dossiers fictifs.
+- **Raison** — Livrer le parcours d’import et de retrait prévu par DEC-0062 avant la qualification d’ensemble.
+- **Conséquences** — Aucune recette conversationnelle, aucun commit, publication ni migration. P15, T-APERCU-1, les réserves du lot 2.3 et le lot 2.5 sont hors périmètre.
+- **Liens** — DEC-0062, DEC-0063, CHG-20261231-0135.
+
+---
+
+### DEC-0063 — Développement local de l’identité visuelle avec P15 ouvert
+
+- **Date** — 2026-12-30
+- **Contexte** — La recette ciblée de la candidate 0.37.0 sur `94d7503e` montre encore des écritures au-delà de l’accord et une reprise Life incohérente en P15. Le rendu visuel peut être vérifié indépendamment sur un texte figé.
+- **Options envisagées** — Attendre la résolution de P15 avant tout travail visuel ou poursuivre le lot 2.3 en local tout en conservant P15 ouvert.
+- **Choix** — L'utilisateur autorise le développement local du seul lot 2.3, identité visuelle et aperçu HTML sur demande. P15 reste ouvert dans les lots 2.1 et 2.2.
+- **Raison** — Vérifier l’habillage et l’intégrité du contenu sur des dossiers fictifs sans dépendre de la clôture du cadrage.
+- **Conséquences** — T-PLAN-15.7 devient la tâche active. Les lots 2.1 et 2.2 restent non qualifiés. Aucune relance automatique de leurs corrections, aucun lancement de l’import, aucune publication ni migration du parc. Le risque d’écriture sans accord reste à traiter avant diffusion.
+- **Liens** — DEC-0062, CHG-20261230-1856.
+
+---
+
+### DEC-0062 — Personnalisation facultative par projet et usages PRO
+
+- **Date** — 2026-12-30
+- **Contexte** — Un courrier personnel et une offre commerciale peuvent partager un style tout en exigeant des règles de signature et de validation distinctes.
+- **Options envisagées** — Un profil central, un questionnaire par statut ou des réglages facultatifs propres à chaque projet. Des skills séparées ou un guide intégré à l’assistant existant.
+- **Choix** — Un contexte actif par projet. Quatre fiches Markdown facultatives dans `01_context/` pour les préférences, le contexte, le style d’écriture et l’identité visuelle. Réutiliser les références existantes et créer chaque fiche à la demande après accord. En rapide, montrer le résultat avant de proposer de retenir un choix. En guidé, laisser choisir les rubriques. Le guide de `my-project-os` est consulté au besoin.
+- **Raison** — PRO recouvre les usages professionnels du freelance à la PME. La tâche et les pouvoirs de décision déclarés déterminent les questions utiles. Le statut professionnel ne confère aucun mandat.
+- **Conséquences** — Aucun nouveau type de projet. Le premier parcours couvre préférences, contexte et style. Le pilote prévoit ensuite un aperçu HTML local sur demande à partir d’une charte ou d’un modèle existant, à texte inchangé. L’import se limite aux règles de dialogue ou de style choisies dans un extrait fourni ou une fiche désignée, après aperçu et accord, sans synchronisation.
+- **Liens** — DEC-0059, DEC-0060, DEC-0061, CHG-20261230-0101.
+
+---
+
 ### DEC-0061 — La clôture de l'accueil passe par une commande locale
 
 - **Date** : 2026-12-29

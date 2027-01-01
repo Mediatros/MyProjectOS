@@ -35,6 +35,27 @@ done
 PARENT="$TARGET/PROGRESS.md"
 [ -f "$PARENT" ] || exit 0
 
+RACINE=$(CDPATH='' cd -P -- "$TARGET" && pwd -P) || exit 1
+# Même garde que check-project.sh (scripts autonomes) : aucune lecture avant
+# d'avoir vérifié que le chemin réel reste dans le projet.
+dedans() {
+    _dp=$1
+    _dk=0
+    while [ -L "$_dp" ]; do
+        _dk=$((_dk + 1))
+        [ "$_dk" -le 20 ] || return 1
+        _dl=$(readlink "$_dp") || return 1
+        case "$_dl" in /*) _dp=$_dl ;; *) _dp=$(dirname -- "$_dp")/$_dl ;; esac
+    done
+    [ -d "$_dp" ] || _dp=$(dirname -- "$_dp")
+    _dr=$(CDPATH='' cd -P -- "$_dp" 2>/dev/null && pwd -P) || return 1
+    case "$_dr/" in "$RACINE"/*) return 0 ;; esac
+    return 1
+}
+for _f in "$TARGET/PROJECT.md" "$PARENT"; do
+    dedans "$_f" || { echo "sync-progress : ${_f##*/} sort du projet (lien symbolique), rien n'a été lu" >&2; exit 1; }
+done
+
 TODAY=$(date +%Y-%m-%d)
 MARK_BEGIN='<!-- sujets:debut'
 MARK_END='<!-- sujets:fin'
@@ -60,7 +81,8 @@ is_date() {
     esac
 }
 
-TMPD=$(mktemp -d 2>/dev/null || mktemp -d -t myprojectos-sync)
+_base=${TMPDIR:-/tmp}
+TMPD=$(mktemp -d "${_base%/}/myprojectos-sync.XXXXXXXX") || exit 1
 trap 'rm -rf "$TMPD"' EXIT INT TERM
 BLOCKF="$TMPD/block"
 : > "$BLOCKF"
@@ -76,6 +98,12 @@ for _d in "$TARGET"/02_*/S[0-9][0-9]_*/; do
     _name=${_rel##*/}
     _id=${_name%%_*}
     _local="${_d}PROGRESS.md"
+
+    if ! dedans "${_d%/}" || { { [ -e "$_local" ] || [ -L "$_local" ]; } && ! dedans "$_local"; }; then
+        echo "sync-progress : $_rel sort du projet (lien symbolique), non lu" >&2
+        printf -- '- **%s** · hors du projet, non lu · `%s/`\n' "$_id" "$_rel" >> "$BLOCKF"
+        continue
+    fi
 
     if [ ! -f "$_local" ]; then
         printf -- '- **%s** · progrès local absent · `%s/`\n' "$_id" "$_rel" >> "$BLOCKF"
